@@ -1,0 +1,7 @@
+{
+  "name": "nearby-db-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node run.mjs ../migrations smoke.sql" },
+  "dependencies": { "@electric-sql/pglite": "0.6.2", "@electric-sql/pglite-postgis": "0.3.2" }
+}

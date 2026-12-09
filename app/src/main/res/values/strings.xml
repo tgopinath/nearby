@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Nearby</string>
+    <string name="tagline">Your city. Your people. Your moments.</string>
+    <string name="channel_messages">Messages</string>
+    <string name="channel_activity">Activity &amp; reminders</string>
+</resources>
