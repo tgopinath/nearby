@@ -2,6 +2,12 @@
   "name": "nearby-db-tests",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node run.mjs ../migrations smoke.sql" },
-  "dependencies": { "@electric-sql/pglite": "0.6.2", "@electric-sql/pglite-postgis": "0.3.2" }
+  "scripts": {
+    "test": "node run.mjs ../migrations smoke.sql",
+    "test:pending": "rm -rf .pending-run && mkdir .pending-run && cp ../migrations/*.sql ../pending/*.sql .pending-run/ && node run.mjs .pending-run check_in.sql; s=$?; rm -rf .pending-run; exit $s"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.2",
+    "@electric-sql/pglite-postgis": "0.3.2"
+  }
 }

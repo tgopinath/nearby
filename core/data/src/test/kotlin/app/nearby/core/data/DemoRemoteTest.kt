@@ -138,4 +138,36 @@ class DemoRemoteTest {
         r.deleteAccount()
         assertNull(r.myProfile())
     }
+
+    // ---------------------------------------------------------------- paperless check-in
+    @Test fun passIsOnlyForPeopleGoingAndStaysTheSame() = runTest {
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && !it.isFull && it.organizerId != null }
+        expectError("not_going") { r.myPass(e.id) }
+        r.rsvp(e.id, RsvpStatus.GOING)
+        val pass = r.myPass(e.id)
+        assertTrue(CheckIn.isWellFormed(pass.code)); assertNull(pass.checkedInAt)
+        assertEquals(pass.code, r.myPass(e.id).code)
+        assertTrue(CheckIn.parse(pass.payload, e.id) is PassInput.Valid)
+    }
+
+    @Test fun hostChecksGuestsInByCodeOrNameAndCanUndo() = runTest {
+        r.events(DiscoveryQuery(chennai, 25))
+        val id = r.createEvent(draft(capacity = 10))
+        r.seedRsvp(id, "p-asha"); r.seedRsvp(id, "p-meera"); r.seedRsvp(id, "p-arjun", RsvpStatus.INTERESTED)
+        val list = r.guestList(id)
+        assertEquals(setOf("p-asha", "p-meera"), list.map { it.user.id }.toSet())
+        assertTrue(list.none { it.isCheckedIn })
+        expectError("pass_not_found") { r.checkInByCode(id, "ABCD2345") }
+        val byName = r.setCheckedIn(id, "p-asha", true)
+        assertTrue(byName.isCheckedIn)
+        assertEquals("1 of 2 checked in", CheckIn.progress(r.guestList(id)))
+        assertFalse(r.setCheckedIn(id, "p-asha", false).isCheckedIn)
+        expectError("not_going") { r.setCheckedIn(id, "p-arjun", true) }
+    }
+
+    @Test fun onlyTheOrganizerSeesTheDoorList() = runTest {
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && it.organizerId != null }
+        expectError("forbidden") { r.guestList(e.id) }
+        expectError("forbidden") { r.checkInByCode(e.id, "ABCD2345") }
+    }
 }

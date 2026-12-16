@@ -92,6 +92,16 @@ interface RemoteDataSource {
     suspend fun myEvents(): List<EventSummary>
     suspend fun invite(itemType: String, itemId: String, userId: String)
 
+    // paperless check-in
+    /** The signed-in attendee's pass (created on first ask). Only for people who are going. */
+    suspend fun myPass(eventId: String): EventPass
+    /** Organizer only: everyone going, with check-in times. */
+    suspend fun guestList(eventId: String): List<Guest>
+    /** Organizer only: checks in the holder of [code]. Returns the guest (already-checked-in guests come back unchanged). */
+    suspend fun checkInByCode(eventId: String, code: String): Guest
+    /** Organizer only: checks a guest in by name, or undoes a check-in. */
+    suspend fun setCheckedIn(eventId: String, userId: String, checkedIn: Boolean): Guest
+
     // activities
     suspend fun activity(id: String, from: GeoPoint?): ActivitySummary
     suspend fun joinActivity(id: String, message: String?): JoinActivityResult
@@ -181,6 +191,9 @@ class NearbyException(val code: String, message: String, cause: Throwable? = nul
                 "not_authenticated" -> "Please sign in again."
                 "poll_options_2_to_6" -> "Polls need 2 to 6 options."
                 "members_only" -> "Join the community to take part."
+                "pass_not_found" -> "No pass with that code for this event."
+                "not_going" -> "Passes are for people who are going."
+                "not_deployed" -> "This isn't switched on yet. Try again after the next update."
                 else -> "Something went wrong. Please try again."
             }
             return NearbyException(token.ifEmpty { "unknown" }, msg, cause)

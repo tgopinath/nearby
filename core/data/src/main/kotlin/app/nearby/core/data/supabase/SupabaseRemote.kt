@@ -78,6 +78,9 @@ class SupabaseRemote(
             ?: err?.get("error_description")?.jsonPrimitive?.contentOrNull ?: err?.get("error")?.jsonPrimitive?.contentOrNull
         if (res.code() == 401 && raw?.contains("JWT", true) == true) { sessions.save(null); throw NearbyException("session_expired", "Please sign in again.") }
         if (res.code() == 429) throw NearbyException.fromServer("rate_limited")
+        // PostgREST PGRST202: the RPC isn't on the server yet (a migration still to be applied)
+        if (res.code() == 404 && (err?.get("code")?.jsonPrimitive?.contentOrNull == "PGRST202" || raw?.contains("Could not find the function", true) == true))
+            throw NearbyException.fromServer("not_deployed")
         throw NearbyException.fromServer(raw ?: "http_${res.code()}")
     }
 
@@ -227,6 +230,13 @@ class SupabaseRemote(
     override suspend fun removeAttendee(eventId: String, userId: String) { rpc("remove_event_attendee", obj("p_event" to eventId, "p_user" to userId)) }
     override suspend fun myEvents() = rpcAs("my_events", ListSerializer(EventSummary.serializer()))
     override suspend fun invite(itemType: String, itemId: String, userId: String) { rpc("invite_to_item", obj("p_item_type" to itemType, "p_item" to itemId, "p_user" to userId)) }
+
+    // ================================================================ paperless check-in (supabase/pending/20261215000006_check_in.sql)
+    override suspend fun myPass(eventId: String) = rpcAs("my_event_pass", EventPass.serializer(), obj("p_event" to eventId))
+    override suspend fun guestList(eventId: String) = rpcAs("event_guest_list", ListSerializer(Guest.serializer()), obj("p_event" to eventId))
+    override suspend fun checkInByCode(eventId: String, code: String) = rpcAs("check_in_by_code", Guest.serializer(), obj("p_event" to eventId, "p_code" to code))
+    override suspend fun setCheckedIn(eventId: String, userId: String, checkedIn: Boolean) =
+        rpcAs("set_checked_in", Guest.serializer(), obj("p_event" to eventId, "p_user" to userId, "p_checked_in" to checkedIn))
 
     // ================================================================ activities
     override suspend fun activity(id: String, from: GeoPoint?) = rpcAs("get_activity", ActivitySummary.serializer(), obj("p_id" to id, "p_lat" to from?.latitude, "p_lng" to from?.longitude))

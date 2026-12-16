@@ -80,6 +80,8 @@ dependencies {
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
     implementation(libs.billing.ktx)
+    implementation(libs.zxing.core)                    // draws the pass QR code on the device
+    implementation(libs.play.services.code.scanner)    // Google code scanner: no camera permission, scanning UI from Play services
 
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)

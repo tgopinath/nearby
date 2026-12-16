@@ -130,6 +130,8 @@ data class HomeFeed(
     val needPeople: List<ActivitySummary> = emptyList(),
     val places: List<Place> = emptyList(),
     val recommended: List<EventSummary> = emptyList(),
+    /** Why each "For you" event was picked (event id → short reason). */
+    val reasons: Map<String, String> = emptyMap(),
 ) {
     val isEmpty get() = listOf(today, nearYou, trending, weekend, communities, needPeople, places, recommended).all { it.isEmpty() }
 }
@@ -138,6 +140,7 @@ data class HomeFeed(
 private data class HomeFeedCache(
     val today: List<EventSummary>, val nearYou: List<EventSummary>, val trending: List<EventSummary>, val weekend: List<EventSummary>,
     val communities: List<CommunitySummary>, val needPeople: List<ActivitySummary>, val places: List<Place>, val recommended: List<EventSummary>,
+    val reasons: Map<String, String> = emptyMap(),
 )
 
 enum class HomeSection(val title: String) {
@@ -155,7 +158,7 @@ class DiscoveryRepository @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     suspend fun cachedHome(loc: BrowseLocation, category: String?): HomeFeed? =
-        cache.get(homeKey(loc, category), HomeFeedCache.serializer())?.let { HomeFeed(it.today, it.nearYou, it.trending, it.weekend, it.communities, it.needPeople, it.places, it.recommended) }
+        cache.get(homeKey(loc, category), HomeFeedCache.serializer())?.let { HomeFeed(it.today, it.nearYou, it.trending, it.weekend, it.communities, it.needPeople, it.places, it.recommended, it.reasons) }
 
     private fun homeKey(loc: BrowseLocation, category: String?) = "home:${"%.2f".format(loc.point.latitude)}:${"%.2f".format(loc.point.longitude)}:${category ?: "all"}"
 
@@ -176,10 +179,19 @@ class DiscoveryRepository @Inject constructor(
             if (picked.isEmpty()) remote.events(base, sort = "popular", limit = 10)
             else remote.events(base.copy(categories = picked.flatMap { Categories.expand(it) }.toSet()), sort = "popular", limit = 10)
         }
+        // what the user has gone to or saved, for on-device "For you" ranking (best effort: the feed never waits on a failure here)
+        val history = async {
+            runCatching { remote.myEvents() }.getOrDefault(emptyList()).filter { it.myRsvp != null && it.myRsvp != RsvpStatus.CANCELLED } +
+                runCatching { remote.saved(loc.point).events }.getOrDefault(emptyList())
+        }
+        val pool = (today.await() + near.await() + trending.await() + weekend.await() + forYou.await()).distinctBy { it.id }
+        val picks = ForYou.rank(pool.filter { category == null || Categories.expand(category).contains(it.category) }, interests, history.await())
+        val recommended = picks.map { it.event }.ifEmpty { forYou.await() }
         val feed = HomeFeed(today.await(), near.await(), trending.await().filter { it.goingCount + it.interestedCount > 0 }, weekend.await(),
-            comms.await().filter { it.myStatus != MembershipStatus.ACTIVE }, need.await().filter { !it.isFull && it.myStatus == null }, places.await(), forYou.await())
+            comms.await().filter { it.myStatus != MembershipStatus.ACTIVE }, need.await().filter { !it.isFull && it.myStatus == null }, places.await(), recommended,
+            picks.associate { it.event.id to it.reason })
         cache.put(homeKey(loc, category), HomeFeedCache.serializer(),
-            HomeFeedCache(feed.today, feed.nearYou, feed.trending, feed.weekend, feed.communities, feed.needPeople, feed.places, feed.recommended))
+            HomeFeedCache(feed.today, feed.nearYou, feed.trending, feed.weekend, feed.communities, feed.needPeople, feed.places, feed.recommended, feed.reasons))
         feed
     }
 
@@ -216,6 +228,13 @@ class EventRepository @Inject constructor(private val remote: RemoteDataSource, 
     suspend fun mine() = remote.myEvents()
     suspend fun invite(type: String, id: String, userId: String) = remote.invite(type, id, userId)
     suspend fun report(id: String, reason: ReportReason, details: String?, organizerId: String?) = remote.report("event", id, organizerId, reason, details)
+
+    // paperless check-in: the pass is cached so it still opens at a venue with no signal
+    suspend fun pass(id: String): EventPass = runCatching { remote.myPass(id).also { cache.put("pass:$id", EventPass.serializer(), it) } }
+        .getOrElse { e -> if (e is NearbyException && e.isOffline) cache.get("pass:$id", EventPass.serializer()) ?: throw e else throw e }
+    suspend fun guests(id: String) = remote.guestList(id)
+    suspend fun checkInByCode(id: String, code: String) = remote.checkInByCode(id, code)
+    suspend fun setCheckedIn(id: String, userId: String, checkedIn: Boolean) = remote.setCheckedIn(id, userId, checkedIn)
 }
 
 @Singleton

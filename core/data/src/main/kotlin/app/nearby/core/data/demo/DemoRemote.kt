@@ -53,6 +53,8 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
     private val messages = mutableMapOf<String, MutableList<Message>>()
     private val notifications = mutableListOf<AppNotification>()
     private val reports = mutableListOf<String>()
+    private val passes = mutableMapOf<Pair<String, String>, String>()        // (event, user) → pass code
+    private val checkedIn = mutableMapOf<Pair<String, String>, Instant>()   // (event, user) → when
 
     private suspend fun <T> op(block: suspend () -> T): T { delay(latencyMs); return lock.withLock { block() } }
     private fun newId() = UUID.randomUUID().toString()
@@ -406,6 +408,47 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
         events.filter { it.organizerId == me || rsvps[it.id to me]?.let { s -> s != RsvpStatus.CANCELLED } == true }.map { it.view(anchor).toSummary() }
     }
     override suspend fun invite(itemType: String, itemId: String, userId: String) = op { Unit }
+
+    // ================================================================ paperless check-in
+    private fun passFor(eventId: String, userId: String) = passes.getOrPut(eventId to userId) {
+        var c: String; do { c = CheckIn.newCode() } while (passes.any { it.key.first == eventId && it.value == c }); c
+    }
+    private fun myEvent(eventId: String) = events.firstOrNull { it.id == eventId && it.organizerId == me } ?: fail("forbidden")
+    private fun guest(eventId: String, userId: String): Guest {
+        val u = (if (userId == me) myProfile?.toSummary() else people[userId]?.toSummary()) ?: UserSummary(userId, "Guest")
+        return Guest(u, rsvps[eventId to userId] ?: RsvpStatus.GOING, checkedIn[eventId to userId])
+    }
+    /** People going to [eventId]: real RSVPs plus the sample attendees shown on the card. */
+    private fun goingIds(eventId: String): List<String> {
+        val e = events.firstOrNull { it.id == eventId } ?: return emptyList()
+        return (rsvps.filter { it.key.first == eventId && it.value == RsvpStatus.GOING }.map { it.key.second } + e.attendeePreview.map { it.id }).distinct()
+    }
+    /** Tests only: someone else RSVPs (the demo has no second signed-in user). */
+    internal fun seedRsvp(eventId: String, userId: String, status: RsvpStatus = RsvpStatus.GOING) { rsvps[eventId to userId] = status }
+
+    override suspend fun myPass(eventId: String) = op {
+        val e = events.firstOrNull { it.id == eventId } ?: fail("not_found")
+        if (e.isExternal) fail("external_event")
+        if (rsvps[eventId to me] != RsvpStatus.GOING) fail("not_going")
+        EventPass(eventId, passFor(eventId, me), checkedIn[eventId to me], isSample = true)
+    }
+    override suspend fun guestList(eventId: String) = op { myEvent(eventId); goingIds(eventId).map { guest(eventId, it) } }
+    override suspend fun checkInByCode(eventId: String, code: String) = op {
+        myEvent(eventId)
+        val wanted = CheckIn.normalise(code)
+        // sample attendees get passes too, so a host can try the door flow in demo mode
+        goingIds(eventId).forEach { passFor(eventId, it) }
+        val userId = passes.entries.firstOrNull { it.key.first == eventId && it.value == wanted }?.key?.second ?: fail("pass_not_found")
+        if (rsvps[eventId to userId]?.let { it != RsvpStatus.GOING } == true) fail("not_going")
+        checkedIn.putIfAbsent(eventId to userId, Instant.now())
+        guest(eventId, userId)
+    }
+    override suspend fun setCheckedIn(eventId: String, userId: String, checkedIn: Boolean) = op {
+        myEvent(eventId)
+        if (userId !in goingIds(eventId)) fail("not_going")
+        if (checkedIn) this.checkedIn.putIfAbsent(eventId to userId, Instant.now()) else this.checkedIn.remove(eventId to userId)
+        guest(eventId, userId)
+    }
 
     // ================================================================ activities
     override suspend fun activity(id: String, from: GeoPoint?) = op {

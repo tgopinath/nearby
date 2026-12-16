@@ -20,6 +20,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class EventDetailRoute(val id: String)
 @Serializable data class AttendeesRoute(val eventId: String)
+@Serializable data class CheckInRoute(val eventId: String, val title: String)
 @Serializable data class ActivityDetailRoute(val id: String)
 @Serializable data class CommunityDetailRoute(val id: String)
 @Serializable data class MembersRoute(val communityId: String, val pending: Boolean = false)

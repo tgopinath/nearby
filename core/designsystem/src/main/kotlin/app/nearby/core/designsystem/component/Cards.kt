@@ -144,7 +144,7 @@ fun MetaLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String
 
 /** Compact row card for vertical feeds and lists. */
 @Composable
-fun EventRowCard(event: EventSummary, onClick: () -> Unit, onToggleSave: () -> Unit, modifier: Modifier = Modifier) {
+fun EventRowCard(event: EventSummary, onClick: () -> Unit, onToggleSave: () -> Unit, modifier: Modifier = Modifier, reason: String? = null) {
     val c = NearbyTheme.colors
     val interaction = remember { MutableInteractionSource() }
     Row(modifier.fillMaxWidth().pressScale(interaction).clip(Radius.cardSmall).background(c.surface).border(1.dp, c.border, Radius.cardSmall)
@@ -157,6 +157,7 @@ fun EventRowCard(event: EventSummary, onClick: () -> Unit, onToggleSave: () -> U
             Text(event.title, style = NearbyTheme.type.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             MetaLine(Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
+            if (reason != null) { Spacer(Modifier.height(2.dp)); Text(reason, style = NearbyTheme.type.labelSmall, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 NearbyBadge(PriceLabel(event.price, event.currency), if (event.isFree) BadgeTone.Success else BadgeTone.Neutral)

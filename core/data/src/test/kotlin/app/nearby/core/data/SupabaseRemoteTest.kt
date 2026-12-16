@@ -93,4 +93,17 @@ class SupabaseRemoteTest {
         assertEquals("u9", s.userId)
         assertTrue(server.takeRequest().body.readUtf8().contains("\"type\":\"sms\""))
     }
+
+    @Test fun missingRpcMeansNotDeployedYet() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"code":"PGRST202","message":"Could not find the function public.my_event_pass(p_event) in the schema cache"}"""))
+        try { remote.myPass("e1"); fail() } catch (e: NearbyException) { assertEquals("not_deployed", e.code) }
+        assertEquals("/rest/v1/rpc/my_event_pass", server.takeRequest().path)
+    }
+
+    @Test fun checkInParsesGuest() = runTest {
+        server.enqueue(MockResponse().setBody("""{"user":{"id":"u2","full_name":"Asha"},"status":"going","checked_in_at":"2026-12-15T10:00:00Z"}"""))
+        val g = remote.checkInByCode("e1", "ABCD2345")
+        assertTrue(g.isCheckedIn); assertEquals("Asha", g.user.fullName)
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"p_code\":\"ABCD2345\""))
+    }
 }

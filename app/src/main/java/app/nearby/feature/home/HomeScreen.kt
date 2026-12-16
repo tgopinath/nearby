@@ -144,10 +144,11 @@ fun HomeScreen(navigate: (Any) -> Unit, snackbar: SnackbarHostState, isPremium: 
                         }
                     }
                     if (feed.recommended.isNotEmpty()) {
-                        item(key = "rec-h") { SectionHeader(HomeSection.RECOMMENDED.title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), "Based on your interests") {
+                        item(key = "rec-h") { SectionHeader(HomeSection.RECOMMENDED.title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm),
+                            if (feed.reasons.isEmpty()) "Based on your interests" else "From what you join, save and follow. Worked out on your phone.") {
                             navigate(SeeAllRoute(HomeSection.RECOMMENDED.name, ui.category)) } }
                         items(feed.recommended, key = { "rec-${it.id}" }) { e ->
-                            EventRowCard(e, { navigate(EventDetailRoute(e.id)) }, { vm.toggleSave(e) }, Modifier.padding(horizontal = Spacing.gutter, vertical = 6.dp))
+                            EventRowCard(e, { navigate(EventDetailRoute(e.id)) }, { vm.toggleSave(e) }, Modifier.padding(horizontal = Spacing.gutter, vertical = 6.dp), feed.reasons[e.id])
                         }
                     }
                 }

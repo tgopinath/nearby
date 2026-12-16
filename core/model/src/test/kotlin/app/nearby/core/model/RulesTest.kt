@@ -117,4 +117,41 @@ class RulesTest {
         val e = NearbyJson.decodeFromString(EventSummary.serializer(), row)
         assertEquals(RsvpStatus.GOING, e.myRsvp); assertEquals(2.5, e.distanceKm!!, 0.0); assertFalse(e.isSample)
     }
+
+    // ---------------------------------------------------------------- paperless check-in
+    @Test fun passCodesAreReadableAndParse() {
+        repeat(50) { val c = CheckIn.newCode(); assertTrue(c, CheckIn.isWellFormed(c)); assertFalse(c.any { it in "01OIL" }) }
+        assertEquals("ABCD-2345", CheckIn.format("ABCD2345"))
+        assertEquals(PassInput.Valid(null, "ABCD2345"), CheckIn.parse(" abcd-2345 ", "e1"))
+        assertEquals(PassInput.Valid("e1", "ABCD2345"), CheckIn.parse(CheckIn.payload("e1", "ABCD2345"), "e1"))
+        assertEquals(PassInput.WrongEvent, CheckIn.parse(CheckIn.payload("e2", "ABCD2345"), "e1"))
+        assertEquals(PassInput.Invalid, CheckIn.parse("ABCD0000", "e1"))
+        assertEquals(PassInput.Invalid, CheckIn.parse("https://example.com", "e1"))
+    }
+
+    @Test fun doorListPutsArrivalsLast() {
+        val a = Guest(UserSummary("a", "Zara"), checkedInAt = now)
+        val b = Guest(UserSummary("b", "Bala"))
+        val c = Guest(UserSummary("c", "Anu"), status = RsvpStatus.INTERESTED)
+        assertEquals(listOf("b", "a"), CheckIn.order(listOf(a, b, c)).map { it.user.id })
+        assertEquals("1 of 2 checked in", CheckIn.progress(listOf(a, b, c)))
+    }
+
+    // ---------------------------------------------------------------- for you
+    @Test fun forYouRanksByInterestsHistoryAndFriends() {
+        val run = event(category = "running").copy(id = "run")
+        val tech = event(category = "technology").copy(id = "tech")
+        val friends = event(category = "photography").copy(id = "photo", friendsGoing = 2)
+        val joined = event(category = "running").copy(id = "joined", myRsvp = RsvpStatus.GOING)
+        val past = event(category = "photography", start = now.minusSeconds(3600)).copy(id = "past")
+        val picks = ForYou.rank(listOf(run, tech, friends, joined, past), interests = listOf("running"), history = listOf(joined), now = now)
+        assertEquals(listOf("run", "photo"), picks.map { it.event.id })
+        assertEquals("You've been to running events", picks[0].reason)
+        assertEquals("2 people you follow are going", picks[1].reason)
+    }
+
+    @Test fun forYouSkipsFullAndEndedEvents() {
+        val full = event(capacity = 5, going = 5, category = "running")
+        assertTrue(ForYou.rank(listOf(full), listOf("running"), emptyList(), now).isEmpty())
+    }
 }

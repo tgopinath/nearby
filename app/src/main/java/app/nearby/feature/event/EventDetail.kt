@@ -131,6 +131,7 @@ class EventViewModel @Inject constructor(
     fun deleteEvent(onDone: () -> Unit) = mutate { events.delete(id); onDone() }
     fun report(reason: ReportReason, details: String?) = mutate { events.report(id, reason, details, _ui.value.event.data?.organizerId); _effects.emit(UiEffect.Snack("Thanks — our team will review this report.")) }
     fun shared() = analytics.track("event_shared", mapOf("item_id" to id))
+    suspend fun pass() = events.pass(id)
 }
 
 @Composable
@@ -142,6 +143,7 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
     var showReport by remember { mutableStateOf(false) }
     var showShare by remember { mutableStateOf(false) }
     var showManage by remember { mutableStateOf(false) }
+    var showPass by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) }
 
     Scaffold(containerColor = c.background, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
@@ -219,6 +221,10 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                     Text(e.description?.ifBlank { null } ?: "No description yet.", style = NearbyTheme.type.body, color = c.textSecondary)
                     if (!e.isExternal && e.myRsvp == RsvpStatus.GOING) {
                         Spacer(Modifier.height(Spacing.md))
+                        if (e.status != "cancelled") {
+                            NearbyButton("Show my pass", { showPass = true }, Modifier.fillMaxWidth(), icon = Icons.Outlined.QrCode2)
+                            Spacer(Modifier.height(Spacing.sm))
+                        }
                         NearbyButton("Open event group chat", vm::openGroupChat, Modifier.fillMaxWidth(), ButtonVariant.Secondary, icon = Icons.AutoMirrored.Outlined.Chat)
                     }
                     Spacer(Modifier.height(Spacing.lg))
@@ -232,10 +238,12 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
     val e = ui.event.data
     if (showReport && e != null) ReportSheet("this event", { showReport = false }) { r, d -> vm.report(r, d); showReport = false }
     if (showShare && e != null) ShareSheet("event", e.id, e.title, Format.dayTime(e.startTime), e.venueName, Links.event(e.id), { showShare = false; vm.shared() }, navigate)
+    if (showPass && e != null) PassSheet(e.id, e.title, Format.dayTime(e.startTime), vm::pass) { showPass = false }
     if (showManage && e != null) NearbyBottomSheet({ showManage = false }) {
         Text("Manage event", style = NearbyTheme.type.title, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
         SheetAction(Icons.Outlined.Edit, "Edit details", { showManage = false; navigate(CreateEventRoute(editId = e.id)) })
         SheetAction(Icons.Outlined.People, "Attendees", { showManage = false; navigate(AttendeesRoute(e.id)) }, subtitle = "View and remove participants")
+        if (e.status != "cancelled") SheetAction(Icons.Outlined.QrCodeScanner, "Check in guests", { showManage = false; navigate(CheckInRoute(e.id, e.title)) }, subtitle = "Scan passes or tick names at the door")
         SheetAction(Icons.AutoMirrored.Outlined.Chat, "Group chat", { showManage = false; vm.openGroupChat() })
         SheetAction(Icons.Outlined.PersonAdd, "Invite people", { showManage = false; navigate(InviteRoute("event", e.id, e.title)) })
         if (e.status != "cancelled") SheetAction(Icons.Outlined.EventBusy, "Cancel event", { showManage = false; confirm = "cancel" }, destructive = true, subtitle = "Everyone who RSVP'd is notified")
