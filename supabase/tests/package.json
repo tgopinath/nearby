@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node run.mjs ../migrations smoke.sql",
-    "test:check-in": "node run.mjs ../migrations check_in.sql"
+    "test:check-in": "node run.mjs ../migrations check_in.sql",
+    "test:tickets": "node run.mjs ../migrations tickets_friends_online.sql"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.2",

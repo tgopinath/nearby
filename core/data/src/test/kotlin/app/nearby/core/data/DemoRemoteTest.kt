@@ -17,6 +17,8 @@ import java.time.LocalDate
 class DemoRemoteTest {
     private val chennai = GeoPoint(13.0827, 80.2707)
     private lateinit var r: DemoRemote
+    /** Sample events that sell tickets: going there needs claimTicket, so plain-RSVP tests skip them. */
+    private val TICKETED = setOf("e-techtue", "e-food")
 
     @Before fun setUp() = runTest {
         r = DemoRemote(latencyMs = 0)
@@ -47,14 +49,14 @@ class DemoRemoteTest {
     }
 
     @Test fun rsvpDuplicateIsIdempotent() = runTest {
-        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && it.capacity != null && !it.isFull }
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { it.id !in TICKETED && !it.isExternal && it.capacity != null && !it.isFull }
         val first = r.rsvp(e.id, RsvpStatus.GOING)
         val second = r.rsvp(e.id, RsvpStatus.GOING)
         assertEquals(RsvpStatus.GOING, first.status); assertTrue(second.duplicate); assertEquals(first.goingCount, second.goingCount)
     }
 
     @Test fun cancellingRsvpFreesTheSpot() = runTest {
-        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && it.capacity != null && !it.isFull }
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { it.id !in TICKETED && !it.isExternal && it.capacity != null && !it.isFull }
         val going = r.rsvp(e.id, RsvpStatus.GOING).goingCount
         assertEquals(going - 1, r.rsvp(e.id, RsvpStatus.CANCELLED).goingCount)
     }
@@ -141,7 +143,7 @@ class DemoRemoteTest {
 
     // ---------------------------------------------------------------- paperless check-in
     @Test fun passIsOnlyForPeopleGoingAndStaysTheSame() = runTest {
-        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && !it.isFull && it.organizerId != null }
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { it.id !in TICKETED && !it.isExternal && !it.isFull && it.organizerId != null }
         expectError("not_going") { r.myPass(e.id) }
         r.rsvp(e.id, RsvpStatus.GOING)
         val pass = r.myPass(e.id)
@@ -166,8 +168,77 @@ class DemoRemoteTest {
     }
 
     @Test fun onlyTheOrganizerSeesTheDoorList() = runTest {
-        val e = r.events(DiscoveryQuery(chennai, 25)).first { !it.isExternal && it.organizerId != null }
+        val e = r.events(DiscoveryQuery(chennai, 25)).first { it.id !in TICKETED && !it.isExternal && it.organizerId != null }
         expectError("forbidden") { r.guestList(e.id) }
         expectError("forbidden") { r.checkInByCode(e.id, "ABCD2345") }
+    }
+
+    // ================================================================ tickets, friends going, online events
+    @Test fun freeTicketMakesYouGoingWithAPass() = runTest {
+        r.events(DiscoveryQuery(chennai, 25))
+        val e = r.event("e-techtue", chennai)
+        val t = e.ticketTypes.single()
+        expectError("ticket_required") { r.rsvp(e.id, RsvpStatus.GOING) }
+        val res = r.claimTicket(e.id, t.id)
+        assertEquals(RsvpStatus.GOING, res.status); assertEquals(t.id, res.ticketTypeId)
+        assertTrue(r.claimTicket(e.id, t.id).duplicate)
+        val after = r.event(e.id, chennai)
+        assertEquals(t.id, after.myTicketTypeId); assertEquals(t.soldCount + 1, after.ticketTypes.single().soldCount)
+        val mine = r.myTickets().single { it.event.id == e.id }
+        assertEquals("General admission", mine.ticketName); assertTrue(CheckIn.isWellFormed(mine.code))
+        assertEquals(mine.code, r.myPass(e.id).code)
+        r.rsvp(e.id, RsvpStatus.CANCELLED)
+        assertEquals(t.soldCount, r.event(e.id, chennai).ticketTypes.single().soldCount)
+        assertTrue(r.myTickets().none { it.event.id == e.id })
+    }
+
+    @Test fun paidTicketNeedsAPaymentProvider() = runTest {
+        r.events(DiscoveryQuery(chennai, 25))
+        val t = r.event("e-food", chennai).ticketTypes.single()
+        assertEquals(TicketBlock.PaymentRequired, Tickets.claimBlock(t))
+        expectError("payment_required") { r.claimTicket("e-food", t.id) }
+    }
+
+    @Test fun organizerTicketTypesAndSoldOut() = runTest {
+        val id = r.createEvent(draft(capacity = null).copy(ticketTypes = listOf(TicketTypeDraft(name = "Free entry", quantity = 1), TicketTypeDraft(name = "Supporter", price = 200.0))))
+        val types = r.event(id, chennai).ticketTypes
+        assertEquals(listOf("Free entry", "Supporter"), types.map { it.name })
+        // only the organizer is signed in, so mark the free ticket sold out the way a guest would
+        r.updateEvent(id, draft(capacity = null).copy(ticketTypes = listOf(TicketTypeDraft(types[0].id, "Free entry", quantity = 1))))
+        assertEquals(1, r.event(id, chennai).ticketTypes.size)
+    }
+
+    @Test fun friendsGoingRespectsPrivacy() = runTest {
+        r.events(DiscoveryQuery(chennai, 25))
+        // I follow Asha (going to the 5K and Tech Tuesday) and Divya (going to the ride, attendance set to only me)
+        assertEquals(listOf("Asha Raman"), r.friendsGoing("e-5k").map { it.fullName })
+        assertTrue(r.friendsGoing("e-ride").isEmpty())
+        assertEquals(0, r.event("e-ride", chennai).friendsGoing)
+        val e = r.event("e-5k", chennai)
+        assertEquals(1, e.friendsGoing); assertEquals("Asha Raman", e.friendsPreview.single().fullName)
+        val feed = r.friendsEvents(chennai)
+        assertEquals(setOf("e-5k", "e-techtue"), feed.map { it.id }.toSet())
+        assertTrue(feed.all { it.friendsPreview.isNotEmpty() })
+        r.setFollowing("p-asha", false)
+        assertTrue(r.friendsEvents(chennai).isEmpty())
+    }
+
+    @Test fun onlineEventsHaveALinkForPeopleGoingOnly() = runTest {
+        assertTrue(r.events(DiscoveryQuery(chennai, 25)).none { it.isOnline })
+        val online = r.events(DiscoveryQuery(chennai, 5, online = OnlineMode.ONLY))
+        assertEquals(listOf("e-online"), online.map { it.id })
+        assertNull(online.single().distanceKm)
+        val e = r.event("e-online", chennai)
+        assertTrue(e.isOnline); assertEquals("Asia/Kolkata", e.timeZone); assertNull(e.onlineUrl)
+        r.rsvp(e.id, RsvpStatus.GOING)
+        assertEquals("https://meet.example.com/sample-kmp-session", r.event(e.id, chennai).onlineUrl)
+    }
+
+    @Test fun createOnlineEventNeedsHttpsLink() = runTest {
+        val base = draft(capacity = null).copy(venueName = "Online", latitude = null, longitude = null, isOnline = true, timeZone = "Asia/Kolkata")
+        expectError("invalid_online_url") { r.createEvent(base.copy(onlineUrl = "http://meet.example.com/x")) }
+        val id = r.createEvent(base.copy(onlineUrl = "https://meet.example.com/x"))
+        val e = r.event(id, chennai)
+        assertTrue(e.isOnline); assertEquals("Online", e.venueName); assertEquals("https://meet.example.com/x", e.onlineUrl)
     }
 }

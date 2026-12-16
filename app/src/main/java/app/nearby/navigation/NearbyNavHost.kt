@@ -140,6 +140,7 @@ fun NearbyNavHost(authState: AuthState, onboardingDone: Boolean, isPremium: Bool
                 composable<EventDetailRoute> { EventDetailScreen(back, navigate) }
                 composable<AttendeesRoute> { AttendeesScreen(back, navigate) }
                 composable<CheckInRoute> { app.nearby.feature.event.CheckInScreen(back, navigate) }
+                composable<MyTicketsRoute> { app.nearby.feature.event.MyTicketsScreen(back, navigate) }
                 composable<ActivityDetailRoute> { ActivityDetailScreen(back, navigate) }
                 composable<CommunityDetailRoute> { CommunityDetailScreen(back, navigate) }
                 composable<MembersRoute> { MembersScreen(back, navigate) }

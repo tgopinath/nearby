@@ -85,7 +85,7 @@ fun EventCard(
             Spacer(Modifier.height(4.dp))
             Text(event.title, style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 44.dp))
             Spacer(Modifier.height(6.dp))
-            MetaLine(Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
+            MetaLine(if (event.isOnline) Icons.Outlined.Videocam else Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val organizer = event.organizerName
@@ -156,7 +156,7 @@ fun EventRowCard(event: EventSummary, onClick: () -> Unit, onToggleSave: () -> U
             Spacer(Modifier.height(2.dp))
             Text(event.title, style = NearbyTheme.type.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            MetaLine(Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
+            MetaLine(if (event.isOnline) Icons.Outlined.Videocam else Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
             if (reason != null) { Spacer(Modifier.height(2.dp)); Text(reason, style = NearbyTheme.type.labelSmall, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

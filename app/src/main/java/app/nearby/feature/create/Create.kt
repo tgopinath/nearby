@@ -127,6 +127,9 @@ class CreateEventViewModel @Inject constructor(
     val start = MutableStateFlow<java.time.Instant?>(null); val end = MutableStateFlow<java.time.Instant?>(null)
     val capacity = MutableStateFlow<Int?>(null); val price = MutableStateFlow(""); val visibility = MutableStateFlow(Visibility.PUBLIC)
     val method = MutableStateFlow(RegistrationMethod.RSVP); val contact = MutableStateFlow(""); val family = MutableStateFlow(false)
+    val online = MutableStateFlow(false); val onlineUrl = MutableStateFlow(""); val timeZone = MutableStateFlow(java.time.ZoneId.systemDefault().id)
+    /** Ticket types being edited (empty = plain RSVP). */
+    val tickets = MutableStateFlow<List<TicketTypeDraft>>(emptyList())
 
     init {
         route.editId?.let { id -> viewModelScope.launch {
@@ -134,20 +137,32 @@ class CreateEventViewModel @Inject constructor(
                 title.value = e.title; description.value = e.description.orEmpty(); category.value = e.category; start.value = e.startTime; end.value = e.endTime
                 capacity.value = e.capacity; price.value = if (e.price > 0) e.price.toString() else ""; visibility.value = e.visibility; method.value = e.registrationMethod
                 contact.value = e.organizerContact.orEmpty(); family.value = e.isFamilyFriendly; coverUrl.value = e.coverImage
-                venue.value = VenueState(e.venueName, e.address, e.point)
+                online.value = e.isOnline; onlineUrl.value = e.onlineUrl.orEmpty(); e.timeZone?.let { timeZone.value = it }
+                tickets.value = e.ticketTypes.map { TicketTypeDraft(it.id, it.name, it.price, it.quantity, it.salesEnd) }
+                if (!e.isOnline) venue.value = VenueState(e.venueName, e.address, e.point)
             }.onFailure { error.value = it.userMessage() }
         } }
     }
 
-    fun errors() = Validation.validateEvent(title.value, venue.value.name, venue.value.point != null, start.value, end.value, capacity.value, price.value.toDoubleOrNull())
+    fun errors() = Validation.validateEvent(title.value, venue.value.name, venue.value.point != null, start.value, end.value, capacity.value, price.value.toDoubleOrNull(),
+        onlineUrl = if (online.value) onlineUrl.value else null)
+    fun ticketError() = Tickets.validate(tickets.value)
+    fun addTicket() { if (tickets.value.size < Tickets.MAX_TYPES) tickets.value = tickets.value + TicketTypeDraft(name = if (tickets.value.isEmpty()) "General admission" else "") }
+    fun editTicket(i: Int, t: TicketTypeDraft) { tickets.value = tickets.value.toMutableList().also { it[i] = t } }
+    fun removeTicket(i: Int) { tickets.value = tickets.value.toMutableList().also { it.removeAt(i) } }
 
     fun save(onSaved: (String) -> Unit) {
         showErrors.value = true
         if (!errors().isValid || category.value == null) { error.value = if (category.value == null) "Choose a category" else "Fix the highlighted fields"; return }
+        ticketError()?.let { error.value = it; return }
         val v = venue.value
-        val d = EventDraft(title.value.trim(), description.value.trim(), category.value!!, coverUrl.value, v.placeAttribution?.let { "Venue info: $it" }, v.name, v.address,
-            null, v.point!!.latitude, v.point.longitude, start.value!!, end.value, capacity.value, price.value.toDoubleOrNull() ?: 0.0, visibility = visibility.value,
-            registrationMethod = method.value, organizerContact = contact.value.ifBlank { null }, familyFriendly = family.value, communityId = route.communityId)
+        val isOnline = online.value
+        val d = EventDraft(title.value.trim(), description.value.trim(), category.value!!, coverUrl.value, if (isOnline) null else v.placeAttribution?.let { "Venue info: $it" },
+            if (isOnline) "Online" else v.name, if (isOnline) null else v.address, null, if (isOnline) null else v.point!!.latitude, if (isOnline) null else v.point!!.longitude,
+            start.value!!, end.value, capacity.value, price.value.toDoubleOrNull() ?: 0.0, visibility = visibility.value,
+            registrationMethod = method.value, organizerContact = contact.value.ifBlank { null }, familyFriendly = family.value, communityId = route.communityId,
+            isOnline = isOnline, onlineUrl = if (isOnline) onlineUrl.value.trim() else null, timeZone = timeZone.value.takeIf { OnlineEvents.isValidZone(it) },
+            ticketTypes = tickets.value.map { it.copy(name = it.name.trim()) })
         run {
             val id = route.editId?.also { events.update(it, d) } ?: events.create(d).also { analytics.track("event_created", mapOf("category" to d.category)) }
             onSaved(id)
@@ -160,6 +175,7 @@ fun CreateEventScreen(onBack: () -> Unit, onSaved: (String) -> Unit, navigate: (
     val title by vm.title.collectAsState(); val description by vm.description.collectAsState(); val category by vm.category.collectAsState()
     val start by vm.start.collectAsState(); val end by vm.end.collectAsState(); val capacity by vm.capacity.collectAsState(); val price by vm.price.collectAsState()
     val visibility by vm.visibility.collectAsState(); val method by vm.method.collectAsState(); val contact by vm.contact.collectAsState(); val family by vm.family.collectAsState()
+    val online by vm.online.collectAsState(); val onlineUrl by vm.onlineUrl.collectAsState(); val timeZone by vm.timeZone.collectAsState(); val tickets by vm.tickets.collectAsState()
     val busy by vm.busy.collectAsState(); val error by vm.error.collectAsState(); val show by vm.showErrors.collectAsState()
     val cover by vm.coverUrl.collectAsState(); val preview by vm.coverPreview.collectAsState(); val uploading by vm.uploading.collectAsState(); val venue by vm.venue.collectAsState()
     val errs = if (show) vm.errors() else Validation.EventDraftErrors()
@@ -180,7 +196,24 @@ fun CreateEventScreen(onBack: () -> Unit, onSaved: (String) -> Unit, navigate: (
             FormGap(8)
             DateTimeField("Ends", end, { vm.end.value = it })
         }
-        FormSection("Where") { VenueField(venue, errs.venue) { venueSheet = true } }
+        FormSection("Where") {
+            SegmentedChoice(listOf("place" to "In person", "online" to "Online"), if (online) "online" else "place", { vm.online.value = it == "online" })
+            FormGap(8)
+            if (online) {
+                NearbyTextField(onlineUrl, { vm.onlineUrl.value = it.trim() }, "Join link", error = errs.venue, placeholder = "https://…", maxLength = 500,
+                    helper = "Only people who are going (and you) can see it",
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri))
+                FormGap(8)
+                Text("Time zone", style = NearbyTheme.type.labelSmall, color = NearbyTheme.colors.textSecondary)
+                FormGap(4)
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(OnlineEvents.commonZones().size) { i -> val z = OnlineEvents.commonZones()[i]
+                        NearbyChip(z.substringAfterLast('/').replace('_', ' '), z == timeZone, { vm.timeZone.value = z }) }
+                }
+                FormGap(4)
+                Text("Attendees see the time in this zone and in their own.", style = NearbyTheme.type.labelSmall, color = NearbyTheme.colors.textTertiary)
+            } else VenueField(venue, errs.venue) { venueSheet = true }
+        }
         FormSection("Tickets & capacity") {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 NumberField("Capacity (optional)", capacity, { vm.capacity.value = it }, Modifier.weight(1f), errs.capacity, "Blank = unlimited")
@@ -193,6 +226,25 @@ fun CreateEventScreen(onBack: () -> Unit, onSaved: (String) -> Unit, navigate: (
             SegmentedChoice(listOf("rsvp" to "Open RSVP", "approval" to "Registration"), if (method == RegistrationMethod.RSVP) "rsvp" else "approval",
                 { vm.method.value = if (it == "rsvp") RegistrationMethod.RSVP else RegistrationMethod.APPROVAL })
             if ((price.toDoubleOrNull() ?: 0.0) > 0) { FormGap(8); InlineBanner("Collect payment directly with attendees. Nearby doesn't process ticket payments.", Icons.Outlined.Info, tone = BadgeTone.Accent) }
+            FormGap(12)
+            Text("Ticket types (optional)", style = NearbyTheme.type.labelSmall, color = NearbyTheme.colors.textSecondary)
+            Text("Add ticket types to give everyone going a ticket with their pass. Free tickets are claimed in the app; paid ones are listed with their price, but paying in the app isn't available yet.",
+                style = NearbyTheme.type.labelSmall, color = NearbyTheme.colors.textTertiary)
+            tickets.forEachIndexed { i, t ->
+                FormGap(8)
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    NearbyTextField(t.name, { vm.editTicket(i, t.copy(name = it)) }, "Name", Modifier.weight(1.4f), maxLength = 60)
+                    NearbyTextField(if (t.price > 0) t.price.toBigDecimal().stripTrailingZeros().toPlainString() else "", { v -> vm.editTicket(i, t.copy(price = v.filter { it.isDigit() || it == '.' }.take(8).toDoubleOrNull() ?: 0.0)) },
+                        "Price (₹)", Modifier.weight(1f), helper = "Blank = free",
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    NumberField("How many (optional)", t.quantity, { vm.editTicket(i, t.copy(quantity = it)) }, Modifier.weight(1f), helper = "Blank = no limit")
+                    TextButton(onClick = { vm.removeTicket(i) }) { Text("Remove", color = NearbyTheme.colors.danger) }
+                }
+            }
+            if (show) vm.ticketError()?.let { Text(it, color = NearbyTheme.colors.danger, style = NearbyTheme.type.labelSmall) }
+            if (tickets.size < Tickets.MAX_TYPES) { FormGap(8); NearbyButton("Add a ticket type", vm::addTicket, variant = ButtonVariant.Secondary, icon = Icons.Outlined.ConfirmationNumber, compact = true) }
         }
         FormSection("Visibility") {
             SegmentedChoice(listOf("public" to "Public", "private" to "Invite only"), visibility.name.lowercase(), { vm.visibility.value = if (it == "public") Visibility.PUBLIC else Visibility.PRIVATE })

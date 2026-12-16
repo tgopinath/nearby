@@ -113,6 +113,7 @@ fun HomeScreen(navigate: (Any) -> Unit, snackbar: SnackbarHostState, isPremium: 
                     }
                     eventSection(HomeSection.TODAY, feed.today, ui.category, vm, navigate, "Starts soon")
                     eventSection(HomeSection.NEAR, feed.nearYou, ui.category, vm, navigate, "Within ${ui.radiusKm} km")
+                    eventSection(HomeSection.FRIENDS, feed.friends, ui.category, vm, navigate, "People you follow are going")
                     if (feed.needPeople.isNotEmpty()) {
                         item(key = "need-h") { SectionHeader(HomeSection.NEED_PEOPLE.title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), "Spots open right now") {
                             navigate(SeeAllRoute(HomeSection.NEED_PEOPLE.name, ui.category)) } }
@@ -124,6 +125,8 @@ fun HomeScreen(navigate: (Any) -> Unit, snackbar: SnackbarHostState, isPremium: 
                     }
                     eventSection(HomeSection.TRENDING, feed.trending, ui.category, vm, navigate, "Popular with people near you")
                     eventSection(HomeSection.WEEKEND, feed.weekend, ui.category, vm, navigate, null)
+                    eventSection(HomeSection.ONLINE, feed.online, ui.category, vm, navigate, "Join from anywhere")
+                    eventSection(HomeSection.TICKETED, feed.ticketed, ui.category, vm, navigate, "Listed by ticket sites · book on their official page")
                     if (feed.communities.isNotEmpty()) {
                         item(key = "comm-h") { SectionHeader(HomeSection.COMMUNITIES.title, Modifier.padding(top = Spacing.lg, bottom = Spacing.sm), "Groups that meet near you") {
                             navigate(SeeAllRoute(HomeSection.COMMUNITIES.name, ui.category)) } }

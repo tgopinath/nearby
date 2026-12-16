@@ -164,8 +164,16 @@ fun PrivacyScreen(onBack: () -> Unit, vm: SettingsViewModel = hiltViewModel()) {
                     }
                     Text("Group chats for events, activities and communities you join are not affected.", style = NearbyTheme.type.labelSmall,
                         color = NearbyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = 6.dp))
-                    SettingsRow("Show events I'm attending", subtitle = "Lets others see you in attendee lists and 'friends going'", trailing = {
-                        NearbySwitch(p.privacy.showAttendance) { v -> vm.update { it.copy(privacy = it.privacy.copy(showAttendance = v)) } } })
+                    Text("Who can see the events you're going to", style = NearbyTheme.type.label, modifier = Modifier.padding(Spacing.gutter))
+                    Box(Modifier.padding(horizontal = Spacing.gutter)) {
+                        SegmentedChoice(AttendanceVisibility.entries.map { it.name to it.label }, p.privacy.attendance.name,
+                            { k -> vm.update { it.copy(privacy = it.privacy.withAttendance(AttendanceVisibility.valueOf(k))) } })
+                    }
+                    Text(when (p.privacy.attendance) {
+                        AttendanceVisibility.EVERYONE -> "You appear in attendee lists, and people who follow you see you under 'Friends going'."
+                        AttendanceVisibility.FOLLOWING -> "Only people you follow see you in attendee lists and under 'Friends going'."
+                        AttendanceVisibility.NOBODY -> "Only the organizer sees that you're going (they need it for the door list)."
+                    }, style = NearbyTheme.type.labelSmall, color = NearbyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = Spacing.gutter, vertical = 6.dp))
                     SettingsRow("Show communities I've joined", trailing = { NearbySwitch(p.privacy.showCommunities) { v -> vm.update { it.copy(privacy = it.privacy.copy(showCommunities = v)) } } })
                     SettingsRow("Appear in search", subtitle = "People can find you by name or username", trailing = {
                         NearbySwitch(p.privacy.discoverable) { v -> vm.update { it.copy(privacy = it.privacy.copy(discoverable = v)) } } })

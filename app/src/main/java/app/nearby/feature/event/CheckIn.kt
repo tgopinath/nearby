@@ -93,6 +93,12 @@ fun PassSheet(eventId: String, title: String, whenText: String, load: suspend ()
                     else Text("Show this at the door. The host scans it or types the code. It works without signal once opened.",
                         style = NearbyTheme.type.bodySmall, color = c.textSecondary, textAlign = TextAlign.Center)
                     if (p.isSample) { Spacer(Modifier.height(Spacing.sm)); SampleBadge() }
+                    Spacer(Modifier.height(Spacing.md))
+                    val context = LocalContext.current
+                    NearbyButton("Save or share pass image", {
+                        val file = app.nearby.platform.Links.passImage(context, title, whenText, p.code, qrBitmap(p.payload))
+                        app.nearby.platform.Links.shareText(context, "My pass for $title ($whenText): ${CheckIn.format(p.code)}", file)
+                    }, Modifier.fillMaxWidth(), ButtonVariant.Secondary, icon = Icons.Outlined.Download)
                 }
                 error != null -> InlineBanner(error!!, Icons.Outlined.ErrorOutline)
                 else -> CircularProgressIndicator(Modifier.padding(Spacing.xl), color = c.accent)

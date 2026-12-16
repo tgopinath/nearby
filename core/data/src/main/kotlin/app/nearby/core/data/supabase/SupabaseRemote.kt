@@ -165,7 +165,7 @@ class SupabaseRemote(
 
     override suspend fun events(q: DiscoveryQuery, sort: String, limit: Int, offset: Int): List<EventSummary> =
         rpcAs("discover_events", ListSerializer(EventSummary.serializer()), discoveryArgs(q, mapOf("p_family_only" to q.familyFriendly, "p_sort" to sort,
-            "p_limit" to limit, "p_offset" to offset))).let { list -> if (q.friendsGoingOnly) list.filter { it.friendsGoing > 0 } else list }
+            "p_limit" to limit, "p_offset" to offset, "p_online" to q.online.wire))).let { list -> if (q.friendsGoingOnly) list.filter { it.friendsGoing > 0 } else list }
 
     override suspend fun activities(q: DiscoveryQuery, limit: Int, offset: Int): List<ActivitySummary> =
         rpcAs("discover_activities", ListSerializer(ActivitySummary.serializer()), discoveryArgs(q, mapOf("p_needs_people" to q.needsPeople,
@@ -214,14 +214,21 @@ class SupabaseRemote(
         "cover_attribution" to d.coverAttribution, "venue_name" to d.venueName, "address" to d.address, "city" to d.city, "latitude" to d.latitude,
         "longitude" to d.longitude, "start_time" to d.startTime, "end_time" to d.endTime, "capacity" to d.capacity, "price" to d.price,
         "currency" to d.currency, "visibility" to d.visibility, "registration_method" to d.registrationMethod, "organizer_contact" to d.organizerContact,
-        "is_family_friendly" to d.familyFriendly, "community_id" to d.communityId)
+        "is_family_friendly" to d.familyFriendly, "community_id" to d.communityId, "is_online" to d.isOnline, "time_zone" to d.timeZone)
+
+    /** Join link and ticket types live outside the events table (supabase/migrations/20261216000007_tickets_friends_online.sql). */
+    private suspend fun saveExtras(id: String, d: EventDraft, editing: Boolean) {
+        if (d.isOnline || editing) rpc("set_online_link", obj("p_event" to id, "p_url" to d.onlineUrl?.trim()?.takeIf { d.isOnline }))
+        if (d.ticketTypes.isNotEmpty() || editing) rpc("set_ticket_types", obj("p_event" to id, "p_types" to JsonArray(d.ticketTypes.map { t ->
+            obj("id" to t.id, "name" to t.name.trim(), "price" to t.price, "quantity" to t.quantity, "sales_end" to t.salesEnd) })))
+    }
 
     @Serializable private data class IdRow(val id: String)
     private suspend fun insertReturningId(table: String, b: JsonObject): String =
         json.decodeFromString(ListSerializer(IdRow.serializer()), call { api.insert(table, body(b), "return=representation", mapOf("select" to "id")) }).first().id
 
-    override suspend fun createEvent(d: EventDraft) = insertReturningId("events", eventBody(d))
-    override suspend fun updateEvent(id: String, d: EventDraft) { call { api.update("events", mapOf("id" to "eq.$id"), body(eventBody(d))) } }
+    override suspend fun createEvent(d: EventDraft) = insertReturningId("events", eventBody(d)).also { saveExtras(it, d, editing = false) }
+    override suspend fun updateEvent(id: String, d: EventDraft) { call { api.update("events", mapOf("id" to "eq.$id"), body(eventBody(d))) }; saveExtras(id, d, editing = true) }
     override suspend fun setEventStatus(id: String, status: String) { call { api.update("events", mapOf("id" to "eq.$id"), body(obj("status" to status))) } }
     override suspend fun deleteEvent(id: String) { call { api.delete("events", mapOf("id" to "eq.$id")) } }
 
@@ -237,6 +244,13 @@ class SupabaseRemote(
     override suspend fun checkInByCode(eventId: String, code: String) = rpcAs("check_in_by_code", Guest.serializer(), obj("p_event" to eventId, "p_code" to code))
     override suspend fun setCheckedIn(eventId: String, userId: String, checkedIn: Boolean) =
         rpcAs("set_checked_in", Guest.serializer(), obj("p_event" to eventId, "p_user" to userId, "p_checked_in" to checkedIn))
+
+    // ================================================================ tickets and friends (supabase/migrations/20261216000007_tickets_friends_online.sql)
+    override suspend fun claimTicket(eventId: String, ticketTypeId: String) = rpcAs("claim_ticket", TicketResult.serializer(), obj("p_ticket_type" to ticketTypeId))
+    override suspend fun myTickets() = rpcAs("my_tickets", ListSerializer(MyTicket.serializer()))
+    override suspend fun friendsGoing(eventId: String) = rpcAs("friends_going", ListSerializer(UserSummary.serializer()), obj("p_event" to eventId))
+    override suspend fun friendsEvents(center: GeoPoint, limit: Int) = Geo.coarsen(center).let { c ->
+        rpcAs("friends_events", ListSerializer(EventSummary.serializer()), obj("p_lat" to c.latitude, "p_lng" to c.longitude, "p_limit" to limit)) }
 
     // ================================================================ activities
     override suspend fun activity(id: String, from: GeoPoint?) = rpcAs("get_activity", ActivitySummary.serializer(), obj("p_id" to id, "p_lat" to from?.latitude, "p_lng" to from?.longitude))

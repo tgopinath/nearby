@@ -9,10 +9,20 @@ data class AuthSession(val userId: String, val accessToken: String, val refreshT
 
 data class EventDraft(
     val title: String, val description: String, val category: String, val coverImage: String?, val coverAttribution: String? = null,
-    val venueName: String, val address: String?, val city: String?, val latitude: Double, val longitude: Double,
+    /** "Online" for online events. */
+    val venueName: String, val address: String?, val city: String?,
+    /** Null for online events. */
+    val latitude: Double?, val longitude: Double?,
     val startTime: Instant, val endTime: Instant?, val capacity: Int?, val price: Double, val currency: String = "INR",
     val visibility: Visibility, val registrationMethod: RegistrationMethod, val organizerContact: String?, val familyFriendly: Boolean,
     val communityId: String? = null,
+    val isOnline: Boolean = false,
+    /** The join link; only the organizer and people going can read it. */
+    val onlineUrl: String? = null,
+    /** IANA zone the organizer set the time in (e.g. "Asia/Kolkata"). */
+    val timeZone: String? = null,
+    /** Ticket types; empty = plain RSVP. Types that already have tickets out can't be removed. */
+    val ticketTypes: List<TicketTypeDraft> = emptyList(),
 )
 
 data class ActivityDraft(
@@ -101,6 +111,18 @@ interface RemoteDataSource {
     suspend fun checkInByCode(eventId: String, code: String): Guest
     /** Organizer only: checks a guest in by name, or undoes a check-in. */
     suspend fun setCheckedIn(eventId: String, userId: String, checkedIn: Boolean): Guest
+
+    // tickets (supabase/migrations/20261216000007_tickets_friends_online.sql)
+    /** Claims a free ticket (you become "going" and get a pass). Paid types fail with payment_required: no payment provider yet. */
+    suspend fun claimTicket(eventId: String, ticketTypeId: String): TicketResult
+    /** Every upcoming event I'm going to, with its pass code. */
+    suspend fun myTickets(): List<MyTicket>
+
+    // friends
+    /** People I follow who are going to [eventId] and let me see it. */
+    suspend fun friendsGoing(eventId: String): List<UserSummary>
+    /** Upcoming events that people I follow are going to (who is going in [EventSummary.friendsPreview]). */
+    suspend fun friendsEvents(center: GeoPoint, limit: Int = 20): List<EventSummary>
 
     // activities
     suspend fun activity(id: String, from: GeoPoint?): ActivitySummary
@@ -194,6 +216,11 @@ class NearbyException(val code: String, message: String, cause: Throwable? = nul
                 "pass_not_found" -> "No pass with that code for this event."
                 "not_going" -> "Passes are for people who are going."
                 "not_deployed" -> "This isn't switched on yet. Try again after the next update."
+                "payment_required" -> "Paying in the app isn't available yet. Contact the organizer to pay for this ticket."
+                "sold_out" -> "This ticket type is sold out."
+                "sales_ended" -> "Ticket sales have ended."
+                "ticket_type_in_use" -> "A ticket type that people already hold can't be removed."
+                "invalid_online_url" -> "Add the https:// link people use to join."
                 else -> "Something went wrong. Please try again."
             }
             return NearbyException(token.ifEmpty { "unknown" }, msg, cause)

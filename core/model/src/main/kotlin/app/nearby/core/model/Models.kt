@@ -50,10 +50,13 @@ data class EventSummary(
     @SerialName("cover_image") val coverImage: String? = null,
     @SerialName("venue_name") val venueName: String,
     val city: String? = null,
-    val latitude: Double,
-    val longitude: Double,
+    /** 0.0 for online events, which have no location (see [isOnline]). */
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
     @SerialName("start_time") val startTime: Instant,
     @SerialName("end_time") val endTime: Instant? = null,
+    @SerialName("is_online") val isOnline: Boolean = false,
+    @SerialName("time_zone") val timeZone: String? = null,
     val price: Double = 0.0,
     val currency: String = "INR",
     val capacity: Int? = null,
@@ -73,6 +76,8 @@ data class EventSummary(
     @SerialName("my_rsvp") val myRsvp: RsvpStatus? = null,
     @SerialName("is_saved") val isSaved: Boolean = false,
     @SerialName("friends_going") val friendsGoing: Int = 0,
+    /** A few of the people you follow who are going (only those whose privacy setting lets you see it). */
+    @SerialName("friends_preview") val friendsPreview: List<UserSummary> = emptyList(),
     @SerialName("is_sample") val isSample: Boolean = false,
 ) {
     val isFree get() = price <= 0.0
@@ -99,10 +104,14 @@ data class EventDetail(
     @SerialName("venue_name") val venueName: String,
     val address: String? = null,
     val city: String? = null,
-    val latitude: Double,
-    val longitude: Double,
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
     @SerialName("start_time") val startTime: Instant,
     @SerialName("end_time") val endTime: Instant? = null,
+    @SerialName("is_online") val isOnline: Boolean = false,
+    @SerialName("time_zone") val timeZone: String? = null,
+    /** Only sent to the organizer and to people who are going. */
+    @SerialName("online_url") val onlineUrl: String? = null,
     val capacity: Int? = null,
     val price: Double = 0.0,
     val currency: String = "INR",
@@ -128,19 +137,23 @@ data class EventDetail(
     @SerialName("spots_left") val spotsLeft: Int? = null,
     @SerialName("attendee_preview") val attendeePreview: List<UserSummary> = emptyList(),
     @SerialName("friends_going") val friendsGoing: Int = 0,
+    @SerialName("friends_preview") val friendsPreview: List<UserSummary> = emptyList(),
+    @SerialName("ticket_types") val ticketTypes: List<TicketType> = emptyList(),
+    @SerialName("my_ticket_type_id") val myTicketTypeId: String? = null,
     @SerialName("is_sample") val isSample: Boolean = false,
 ) {
+    val myTicket get() = ticketTypes.firstOrNull { it.id == myTicketTypeId }
     val isFree get() = price <= 0.0
     val isExternal get() = source != "nearby"
     val isFull get() = capacity != null && goingCount >= capacity
     val point get() = GeoPoint(latitude, longitude)
     fun toSummary() = EventSummary(
         id = id, title = title, category = category, coverImage = coverImage, venueName = venueName, city = city,
-        latitude = latitude, longitude = longitude, startTime = startTime, endTime = endTime, price = price, currency = currency,
+        latitude = latitude, longitude = longitude, startTime = startTime, endTime = endTime, isOnline = isOnline, timeZone = timeZone, price = price, currency = currency,
         capacity = capacity, goingCount = goingCount, interestedCount = interestedCount, source = source, externalUrl = externalUrl,
         isSponsored = isSponsored, status = status, organizerId = organizerId, organizerName = organizer?.fullName,
         organizerAvatar = organizer?.avatarUrl, organizerVerified = organizer?.isVerified ?: false, distanceKm = distanceKm,
-        myRsvp = myRsvp, isSaved = isSaved, friendsGoing = friendsGoing, isSample = isSample,
+        myRsvp = myRsvp, isSaved = isSaved, friendsGoing = friendsGoing, friendsPreview = friendsPreview, isSample = isSample,
     )
 }
 
@@ -404,9 +417,15 @@ enum class DmPolicy { @SerialName("everyone") EVERYONE, @SerialName("followers")
 data class PrivacySettings(
     @SerialName("allow_dms") val allowDms: DmPolicy = DmPolicy.FOLLOWERS,
     @SerialName("show_attendance") val showAttendance: Boolean = true,
+    /** Finer version of [showAttendance]; null on older saves, where showAttendance decides. */
+    @SerialName("attendance_visibility") val attendanceVisibility: AttendanceVisibility? = null,
     @SerialName("show_communities") val showCommunities: Boolean = true,
     val discoverable: Boolean = true,
-)
+) {
+    val attendance get() = attendanceVisibility ?: if (showAttendance) AttendanceVisibility.EVERYONE else AttendanceVisibility.NOBODY
+    /** Keeps the old boolean in step, so older server code that reads show_attendance still hides "Only me". */
+    fun withAttendance(v: AttendanceVisibility) = copy(attendanceVisibility = v, showAttendance = v != AttendanceVisibility.NOBODY)
+}
 
 @Serializable
 data class UserPreferences(

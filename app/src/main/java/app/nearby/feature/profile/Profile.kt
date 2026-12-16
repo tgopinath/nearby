@@ -152,6 +152,10 @@ fun ProfileScreen(navigate: (Any) -> Unit, onBack: (() -> Unit)?, vm: ProfileVie
                         NearbyButton("Saved", { navigate(SavedRoute) }, Modifier.weight(1f), ButtonVariant.Secondary, icon = Icons.Outlined.Bookmarks, compact = true)
                         NearbyButton("Invite", { Links.shareText(context, "Join me on Nearby — discover what's happening around you: ${Links.invite(p.referralCode ?: p.username)}") },
                             Modifier.weight(1f), ButtonVariant.Secondary, icon = Icons.Outlined.PersonAdd, compact = true)
+                    }
+                    if (ui.isMe) {
+                        Spacer(Modifier.height(Spacing.sm))
+                        NearbyButton("My tickets", { navigate(MyTicketsRoute) }, Modifier.fillMaxWidth(), ButtonVariant.Secondary, icon = Icons.Outlined.ConfirmationNumber, compact = true)
                     } else if (p.isBlocked) {
                         InlineBanner("You blocked this person.", Icons.Outlined.Block, tone = BadgeTone.Danger, action = "Unblock") { vm.unblock() }
                     } else Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

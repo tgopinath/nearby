@@ -128,6 +128,8 @@ sealed interface DiscoveryFilter {
 }
 
 /** All Explore/See-all filters in one value so they survive map ↔ list switches. */
+enum class OnlineMode(val wire: String) { EXCLUDE("exclude"), INCLUDE("include"), ONLY("only") }
+
 data class DiscoveryQuery(
     val center: GeoPoint,
     val radiusKm: Int = 10,
@@ -139,6 +141,8 @@ data class DiscoveryQuery(
     val friendsGoingOnly: Boolean = false,
     val needsPeople: Boolean = false,
     val communityId: String? = null,
+    /** Online events have no location: by default local feeds leave them out and the Online section shows them. */
+    val online: OnlineMode = OnlineMode.EXCLUDE,
 ) {
     val activeFilterCount get() = listOf(time != TimeWindow.ANY, categories.isNotEmpty(), price != PriceFilter.ANY, familyFriendly,
         sort != SortOrder.SOONEST, friendsGoingOnly).count { it }
@@ -147,7 +151,11 @@ data class DiscoveryQuery(
     fun matches(e: EventSummary, now: Instant = Instant.now()): Boolean {
         val (from, to) = TimeWindows.range(time, now)
         val end = e.endTime ?: e.startTime.plusSeconds(3 * 3600)
-        val distOk = Geo.distanceMeters(center, e.point) <= radiusKm * 1000.0
+        val distOk = when (online) {
+            OnlineMode.EXCLUDE -> !e.isOnline && Geo.distanceMeters(center, e.point) <= radiusKm * 1000.0
+            OnlineMode.ONLY -> e.isOnline
+            OnlineMode.INCLUDE -> e.isOnline || Geo.distanceMeters(center, e.point) <= radiusKm * 1000.0
+        }
         val catOk = categories.isEmpty() || categories.flatMap { Categories.expand(it) }.contains(e.category)
         val priceOk = when (price) { PriceFilter.ANY -> true; PriceFilter.FREE -> e.isFree; PriceFilter.PAID -> !e.isFree }
         return e.status == "published" && distOk && !end.isBefore(from) && (to == null || e.startTime.isBefore(to)) && catOk && priceOk &&
@@ -226,9 +234,12 @@ object Validation {
     }
 
     fun validateEvent(title: String, venue: String, hasLocation: Boolean, start: Instant?, end: Instant?, capacity: Int?, price: Double?,
-                      now: Instant = Instant.now()): EventDraftErrors = EventDraftErrors(
+                      now: Instant = Instant.now(), onlineUrl: String? = null): EventDraftErrors = EventDraftErrors(
         title = when { title.isBlank() -> "Add a title"; title.trim().length < 3 -> "Title is too short"; title.length > 120 -> "Keep it under 120 characters"; else -> null },
-        venue = when { venue.isBlank() -> "Add a venue"; !hasLocation -> "Pick the venue on the map"; else -> null },
+        venue = when {
+            onlineUrl != null -> if (OnlineEvents.isValidUrl(onlineUrl)) null else "Add the https:// link people use to join"
+            venue.isBlank() -> "Add a venue"; !hasLocation -> "Pick the venue on the map"; else -> null
+        },
         time = when { start == null -> "Choose a start time"; start.isBefore(now) -> "Start time is in the past"; end != null && !end.isAfter(start) -> "End must be after start"; else -> null },
         capacity = if (capacity != null && capacity <= 0) "Capacity must be at least 1" else null,
         price = if (price != null && price < 0) "Price can't be negative" else null,

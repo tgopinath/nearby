@@ -138,7 +138,8 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun HomeFeed.mapEvents(f: (List<EventSummary>) -> List<EventSummary>) =
-        copy(today = f(today), nearYou = f(nearYou), trending = f(trending), weekend = f(weekend), recommended = f(recommended))
+        copy(today = f(today), nearYou = f(nearYou), trending = f(trending), weekend = f(weekend), recommended = f(recommended),
+            friends = f(friends), online = f(online), ticketed = f(ticketed))
     override fun patchEvent(id: String, f: (EventSummary) -> EventSummary) = _ui.update { u ->
         u.copy(feed = u.feed.copy(data = u.feed.data?.mapEvents { l -> l.map { if (it.id == id) f(it) else it } }))
     }
@@ -202,6 +203,15 @@ class SeeAllViewModel @Inject constructor(
                     HomeSection.NEED_PEOPLE -> discovery.activities(q.copy(needsPeople = true), offset).let { l -> _ui.update { it.copy(activities = it.activities + l) }; l.size }
                     HomeSection.COMMUNITIES -> discovery.communities(loc.point, maxOf(radius, 25), cats, offset = offset).let { l -> _ui.update { it.copy(communities = it.communities + l) }; l.size }
                     HomeSection.PLACES -> if (page == 0) discovery.places(loc.point, radius).let { l -> _ui.update { it.copy(places = l) }; 0 } else 0
+                    HomeSection.FRIENDS -> if (page == 0) discovery.friendsEvents(loc.point)
+                        .filter { cats.isEmpty() || cats.flatMap { c -> Categories.expand(c) }.contains(it.category) }
+                        .let { l -> _ui.update { it.copy(events = l) }; 0 } else 0
+                    HomeSection.ONLINE -> discovery.events(q.copy(online = OnlineMode.ONLY), offset).let { l -> _ui.update { it.copy(events = it.events + l) }; l.size }
+                    HomeSection.TICKETED -> {
+                        val tc = if (cats.isEmpty()) TICKETED_CATEGORIES else TICKETED_CATEGORIES.intersect(cats.flatMap { Categories.expand(it) }.toSet())
+                        if (tc.isEmpty()) 0 else discovery.events(q.copy(radiusKm = maxOf(radius, 25), categories = tc), offset)
+                            .let { l -> _ui.update { it.copy(events = it.events + l.filter { e -> e.isExternal }) }; l.size }
+                    }
                 }
             }.onSuccess { n -> page++; _ui.update { it.copy(loading = false, endReached = n < 20, error = null) } }
                 .onFailure { e -> _ui.update { it.copy(loading = false, error = e.userMessage()) } }

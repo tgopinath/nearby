@@ -55,6 +55,10 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
     private val reports = mutableListOf<String>()
     private val passes = mutableMapOf<Pair<String, String>, String>()        // (event, user) → pass code
     private val checkedIn = mutableMapOf<Pair<String, String>, Instant>()   // (event, user) → when
+    private val attendance = mutableMapOf<String, AttendanceVisibility>()   // sample people's "who can see I'm going"
+    private val typesByEvent = mutableMapOf<String, MutableList<TicketType>>() // event → ticket types
+    private val heldTickets = mutableMapOf<Pair<String, String>, String>()  // (event, user) → ticket type id
+    private val onlineLinks = mutableMapOf<String, String>()                // event → join link
 
     private suspend fun <T> op(block: suspend () -> T): T { delay(latencyMs); return lock.withLock { block() } }
     private fun newId() = UUID.randomUUID().toString()
@@ -100,6 +104,7 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
         person("p-divya", "Divya K", "divya.eats", "Food trails and filter coffee. Volunteer on weekends.", listOf("food", "volunteering"))
         person("p-rahul", "Rahul M", "rahul.rides", "100 km club. Early-morning rides.", listOf("cycling", "outdoors"))
         follows += "p-asha" to "p-meera"; follows += "p-karthik" to "p-asha"; follows += me to "p-asha"
+        follows += me to "p-divya"; attendance["p-divya"] = AttendanceVisibility.NOBODY   // followed, but keeps attendance private
     }
 
     private fun seedPlaces(c: GeoPoint) {
@@ -171,7 +176,22 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
             desc = "Sample of an external ticketed event.", source = "ticketmaster")
         ev("e-dance", "Salsa Social for Beginners", "dance", "Makers Hub Coworking", at(6, 19), 2, 0.9 to 1.6, "p-meera", 25, 30, price = 200.0,
             desc = "Short lesson followed by social dancing. No partner needed.")
+        ev("e-film", "Classic Film Night", "movies", "City Cinema", at(2, 19, 30), 3, 1.1 to 0.5, null, 210, price = 180.0,
+            desc = "Sample of an external movie listing. Seats are booked on the cinema's official page.", source = "ticketmaster")
+        ev("e-match", "Club Football Match", "football", "City Stadium", weekend(DayOfWeek.SUNDAY, 17), 2, 2.4 to -1.6, null, 3200, price = 300.0,
+            desc = "Sample of an external sports listing. Tickets are sold on the official page.", source = "ticketmaster")
+        // an online event: no venue or map, a join link for people going, and a time zone
+        events += EventDetail(id = "e-online", title = "Intro to Kotlin Multiplatform (online)", description = "A one-hour online session with live Q&A. The join link appears once you're going.",
+            category = "technology", venueName = "Online", city = null, startTime = at(2, 18), endTime = at(2, 19), isOnline = true, timeZone = "Asia/Kolkata",
+            goingCount = 140, interestedCount = 60, organizerId = "p-karthik", organizer = people["p-karthik"]?.toSummary(), conversationId = "conv-e-online",
+            attendeePreview = people.values.shuffled().take(4).map { it.toSummary() }, isSample = true)
+        onlineLinks["e-online"] = "https://meet.example.com/sample-kmp-session"
+        // ticket types: a free ticket with a limited number, and a paid one (paying in the app isn't available)
+        typesByEvent["e-techtue"] = mutableListOf(TicketType("tt-techtue-general", "e-techtue", "General admission", quantity = 120, soldCount = 86, sortOrder = 1))
+        typesByEvent["e-food"] = mutableListOf(TicketType("tt-food-pass", "e-food", "Tasting pass", price = 250.0, quantity = 40, soldCount = 34, sortOrder = 1))
         rsvps[("e-5k" to "p-asha")] = RsvpStatus.GOING
+        rsvps[("e-techtue" to "p-asha")] = RsvpStatus.GOING; heldTickets[("e-techtue" to "p-asha")] = "tt-techtue-general"
+        rsvps[("e-ride" to "p-divya")] = RsvpStatus.GOING
     }
 
     private fun Instant.coerceAtLeastNow(): Instant = if (isBefore(Instant.now())) Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS) else this
@@ -223,10 +243,21 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
     }
 
     // ---------------------------------------------------------------- decorators (apply per-user state)
+    /** Same rule as public.attendance_visible_to(): everyone / people the attendee follows / only them. */
+    private fun canSeeAttendance(userId: String) = !isBlocked(userId) &&
+        FriendsGoing.visible(attendance[userId] ?: AttendanceVisibility.EVERYONE, (userId to me) in follows, userId == me)
+    private fun friendsGoingTo(eventId: String): List<UserSummary> = rsvps
+        .filter { (k, v) -> k.first == eventId && v == RsvpStatus.GOING && (me to k.second) in follows && canSeeAttendance(k.second) }
+        .mapNotNull { people[it.key.second]?.toSummary() }.sortedBy { it.fullName }
+
     private fun EventDetail.view(from: GeoPoint?): EventDetail {
         val my = rsvps[id to me]
-        return copy(myRsvp = my, isSaved = ("event" to id) in saved, distanceKm = from?.let { Geo.roundedKm(Geo.distanceMeters(it, point)) },
-            spotsLeft = capacity?.let { (it - goingCount).coerceAtLeast(0) }, friendsGoing = rsvps.count { (k, v) -> k.first == id && v == RsvpStatus.GOING && (me to k.second) in follows })
+        val friends = friendsGoingTo(id)
+        return copy(myRsvp = my, isSaved = ("event" to id) in saved, distanceKm = if (isOnline) null else from?.let { Geo.roundedKm(Geo.distanceMeters(it, point)) },
+            spotsLeft = capacity?.let { (it - goingCount).coerceAtLeast(0) }, friendsGoing = friends.size, friendsPreview = friends.take(3),
+            attendeePreview = attendeePreview.filter { canSeeAttendance(it.id) },
+            ticketTypes = typesByEvent[id].orEmpty().sortedBy { it.sortOrder }, myTicketTypeId = heldTickets[id to me],
+            onlineUrl = if (isOnline && (organizerId == me || my == RsvpStatus.GOING)) onlineLinks[id] else null)
     }
     private fun ActivitySummary.view(from: GeoPoint?) = copy(myStatus = participants.firstOrNull { activityIds[it.id] == id && it.userId == me }?.status,
         isSaved = ("activity" to id) in saved, distanceKm = from?.let { Geo.roundedKm(Geo.distanceMeters(it, point)) })
@@ -357,7 +388,10 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
         if (e.visibility == Visibility.PRIVATE && e.organizerId != me && rsvps[id to me] == null) fail("not_found")
         e.view(from)
     }
-    override suspend fun rsvp(eventId: String, status: RsvpStatus) = op {
+    override suspend fun rsvp(eventId: String, status: RsvpStatus) = op { doRsvp(eventId, status, claim = null) }
+
+    /** RSVP rules shared by [rsvp] and [claimTicket]; mirrors rsvp_event() plus the ticket triggers on the server. */
+    private fun doRsvp(eventId: String, status: RsvpStatus, claim: String?): RsvpResult {
         val i = events.indexOfFirst { it.id == eventId }.takeIf { it >= 0 } ?: fail("not_found")
         val e = events[i]
         when (EventRules.rsvpBlock(e.toSummary(), me)) {
@@ -365,8 +399,14 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
             JoinBlock.IsOrganizer -> fail("organizer_cannot_rsvp"); else -> Unit
         }
         val prev = rsvps[eventId to me]
-        if (prev == status) return@op RsvpResult(status, e.goingCount, duplicate = true)
+        if (prev == status) return RsvpResult(status, e.goingCount, duplicate = true)
         val final = if (status == RsvpStatus.GOING) EventRules.goingOutcome(e.capacity, e.goingCount, prev) else status
+        val holds = setOf(RsvpStatus.GOING, RsvpStatus.WAITLISTED)
+        if (final in holds && prev !in holds && typesByEvent[eventId].orEmpty().isNotEmpty() && claim == null) fail("ticket_required")
+        val heldBefore = heldTickets[eventId to me]
+        if (final in holds) { if (claim != null) heldTickets[eventId to me] = claim } else heldTickets.remove(eventId to me)
+        if (prev == RsvpStatus.GOING && final != RsvpStatus.GOING) heldBefore?.let { adjustSold(eventId, it, -1) }
+        if (final == RsvpStatus.GOING && prev != RsvpStatus.GOING) heldTickets[eventId to me]?.let { adjustSold(eventId, it, +1) }
         rsvps[eventId to me] = final
         val (dg, di) = EventRules.counterDelta(prev, final)
         events[i] = e.copy(goingCount = e.goingCount + dg, interestedCount = e.interestedCount + di)
@@ -374,21 +414,80 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
             conversations += Conversation(e.conversationId!!, ConversationType.EVENT, e.title, relatedItemId = e.id, lastMessageAt = Instant.now(),
                 lastMessagePreview = "You joined the event chat", memberCount = e.goingCount + dg, isSample = true)
         }
-        RsvpResult(final, events[i].goingCount)
+        return RsvpResult(final, events[i].goingCount)
+    }
+    private fun adjustSold(eventId: String, typeId: String, by: Int) {
+        typesByEvent[eventId]?.replaceAll { if (it.id == typeId) it.copy(soldCount = (it.soldCount + by).coerceAtLeast(0)) else it }
+    }
+    private fun saveTicketTypes(eventId: String, drafts: List<TicketTypeDraft>, currency: String) {
+        val old = typesByEvent[eventId].orEmpty()
+        val kept = drafts.mapIndexed { n, d ->
+            val ex = old.firstOrNull { it.id == d.id } ?: old.firstOrNull { it.name.equals(d.name.trim(), ignoreCase = true) }
+            TicketType(ex?.id ?: "tt-${newId().take(8)}", eventId, d.name.trim(), price = d.price, currency = currency, quantity = d.quantity,
+                soldCount = ex?.soldCount ?: 0, salesEnd = d.salesEnd, sortOrder = n + 1)
+        }
+        if (old.any { o -> kept.none { it.id == o.id } && (o.soldCount > 0 || heldTickets.containsValue(o.id)) }) fail("ticket_type_in_use")
+        if (kept.isEmpty()) typesByEvent.remove(eventId) else typesByEvent[eventId] = kept.toMutableList()
+    }
+
+    // ================================================================ tickets and friends
+    override suspend fun claimTicket(eventId: String, ticketTypeId: String) = op {
+        val t = typesByEvent[eventId]?.firstOrNull { it.id == ticketTypeId } ?: fail("not_found")
+        val prev = rsvps[eventId to me]
+        val e = events.firstOrNull { it.id == eventId } ?: fail("not_found")
+        if (prev == RsvpStatus.GOING || prev == RsvpStatus.WAITLISTED) return@op TicketResult(prev, heldTickets[eventId to me], e.goingCount, duplicate = true)
+        when (Tickets.claimBlock(t)) {
+            TicketBlock.SalesEnded -> fail("sales_ended"); TicketBlock.SoldOut -> fail("sold_out"); TicketBlock.PaymentRequired -> fail("payment_required"); null -> Unit
+        }
+        val r = doRsvp(eventId, RsvpStatus.GOING, claim = t.id)
+        TicketResult(r.status, t.id, r.goingCount)
+    }
+    override suspend fun myTickets() = op {
+        events.filter { !it.isExternal && rsvps[it.id to me] == RsvpStatus.GOING && (it.endTime ?: it.startTime.plus(3, ChronoUnit.HOURS)).isAfter(Instant.now().minus(1, ChronoUnit.DAYS)) }
+            .sortedBy { it.startTime }
+            .map { e ->
+                val t = typesByEvent[e.id]?.firstOrNull { it.id == heldTickets[e.id to me] }
+                MyTicket(e.view(anchor).toSummary(), t?.name, t?.price ?: e.price, e.currency, passFor(e.id, me), checkedIn[e.id to me], isSample = true)
+            }
+    }
+    override suspend fun friendsGoing(eventId: String) = op {
+        val e = events.firstOrNull { it.id == eventId } ?: fail("not_found")
+        if (e.visibility == Visibility.PRIVATE && e.organizerId != me && rsvps[eventId to me] == null) fail("not_found")
+        friendsGoingTo(eventId)
+    }
+    override suspend fun friendsEvents(center: GeoPoint, limit: Int) = op {
+        ensureSeeded(center)
+        events.filter { it.status == "published" && it.visibility == Visibility.PUBLIC && !isBlocked(it.organizerId) &&
+                (it.endTime ?: it.startTime.plus(3, ChronoUnit.HOURS)).isAfter(Instant.now()) }
+            .map { it.view(center).toSummary() }.filter { it.friendsGoing > 0 }
+            .sortedWith(compareByDescending<EventSummary> { it.friendsGoing }.thenBy { it.startTime }).take(limit)
     }
     private fun EventDraft.toDetail(id: String, existing: EventDetail? = null) = EventDetail(id = id, title = title, description = description, category = category,
-        coverImage = coverImage, venueName = venueName, address = address, city = city, latitude = latitude, longitude = longitude, startTime = startTime, endTime = endTime,
+        coverImage = coverImage, venueName = if (isOnline) "Online" else venueName, address = if (isOnline) null else address, city = city,
+        latitude = if (isOnline) 0.0 else latitude ?: 0.0, longitude = if (isOnline) 0.0 else longitude ?: 0.0, isOnline = isOnline, timeZone = timeZone,
+        startTime = startTime, endTime = endTime,
         capacity = capacity, price = price, currency = currency, visibility = visibility, registrationMethod = registrationMethod, organizerContact = organizerContact,
         isFamilyFriendly = familyFriendly, organizerId = me, organizer = myProfile?.toSummary(), goingCount = existing?.goingCount ?: 0,
         interestedCount = existing?.interestedCount ?: 0, conversationId = existing?.conversationId ?: "conv-$id", communityId = communityId, isSample = true)
     override suspend fun createEvent(d: EventDraft) = op {
         val limit = PlanLimits.of(if (myProfile?.isPremium == true) Plan.PREMIUM else Plan.FREE).eventsPerMonth
         if (events.count { it.organizerId == me } >= limit) fail("plan_limit_events")
-        val id = "e-${newId().take(8)}"; events.add(0, d.toDetail(id))
+        if (d.isOnline && (d.onlineUrl == null || !OnlineEvents.isValidUrl(d.onlineUrl!!))) fail("invalid_online_url")
+        val id = "e-${newId().take(8)}"
+        saveTicketTypes(id, d.ticketTypes, d.currency)
+        events.add(0, d.toDetail(id))
+        if (d.isOnline) onlineLinks[id] = d.onlineUrl!!.trim()
         conversations += Conversation("conv-$id", ConversationType.EVENT, d.title, relatedItemId = id, lastMessageAt = Instant.now(), lastMessagePreview = "Event chat created", memberCount = 1, isSample = true)
         id
     }
-    override suspend fun updateEvent(id: String, d: EventDraft) = op { val i = events.indexOfFirst { it.id == id && it.organizerId == me }; if (i < 0) fail("forbidden"); events[i] = d.toDetail(id, events[i]) }
+    override suspend fun updateEvent(id: String, d: EventDraft) = op {
+        val i = events.indexOfFirst { it.id == id && it.organizerId == me }; if (i < 0) fail("forbidden")
+        if (d.isOnline && (d.onlineUrl == null || !OnlineEvents.isValidUrl(d.onlineUrl!!))) fail("invalid_online_url")
+        saveTicketTypes(id, d.ticketTypes, d.currency)
+        events[i] = d.toDetail(id, events[i])
+        if (d.isOnline) onlineLinks[id] = d.onlineUrl!!.trim() else onlineLinks.remove(id)
+        Unit
+    }
     override suspend fun setEventStatus(id: String, status: String) = op {
         val i = events.indexOfFirst { it.id == id && it.organizerId == me }; if (i < 0) fail("forbidden"); events[i] = events[i].copy(status = status)
     }
@@ -401,7 +500,10 @@ class DemoRemote(private val latencyMs: Long = 250) : RemoteDataSource {
     }
     override suspend fun removeAttendee(eventId: String, userId: String) = op {
         val i = events.indexOfFirst { it.id == eventId && it.organizerId == me }; if (i < 0) fail("forbidden")
-        if (rsvps.remove(eventId to userId) == RsvpStatus.GOING) events[i] = events[i].copy(goingCount = events[i].goingCount - 1)
+        if (rsvps.remove(eventId to userId) == RsvpStatus.GOING) {
+            events[i] = events[i].copy(goingCount = events[i].goingCount - 1)
+            heldTickets.remove(eventId to userId)?.let { adjustSold(eventId, it, -1) }
+        }
         events[i] = events[i].copy(attendeePreview = events[i].attendeePreview.filterNot { it.id == userId }); Unit
     }
     override suspend fun myEvents() = op {

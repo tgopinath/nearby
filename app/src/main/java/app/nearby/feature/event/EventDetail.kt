@@ -113,6 +113,30 @@ class EventViewModel @Inject constructor(
 
     fun openTickets() = viewModelScope.launch { _ui.value.event.data?.externalUrl?.let { _effects.emit(UiEffect.OpenUrl(it)) } }
 
+    /** Claims a free ticket: you're going and get a pass. Paid tickets never reach here (no payment provider yet). */
+    fun claim(t: TicketType) = mutate {
+        val r = events.claimTicket(id, t.id)
+        if (r.duplicate) _effects.emit(UiEffect.Snack("You already have a ticket"))
+        else {
+            if (r.status == RsvpStatus.GOING) analytics.track("event_joined", mapOf("item_id" to id, "ticket" to "free"))
+            _effects.emit(UiEffect.Snack(if (r.status == RsvpStatus.WAITLISTED) "The event is full — you're on the waitlist with a ${t.name} ticket."
+                else "Ticket confirmed. Your pass is under Show my pass and in My tickets."))
+        }
+        load()
+    }
+
+    /** Join from the bottom bar: on a ticketed event this claims the only free ticket type, or points at the list. */
+    fun join() {
+        val e = _ui.value.event.data ?: return
+        if (e.ticketTypes.isEmpty()) { rsvp(RsvpStatus.GOING); return }
+        val free = e.ticketTypes.filter { Tickets.claimBlock(it) == null }
+        if (free.size == 1) claim(free.single())
+        else viewModelScope.launch { _effects.emit(UiEffect.Snack(if (free.isEmpty()) "No free tickets left. See the ticket types on this page." else "Choose a ticket type on this page.")) }
+    }
+
+    fun openOnline() = viewModelScope.launch { _ui.value.event.data?.onlineUrl?.let { _effects.emit(UiEffect.OpenUrl(it)) } }
+    suspend fun friendsGoing() = events.friendsGoing(id)
+
     fun contactOrganizer() = mutate {
         val e = _ui.value.event.data ?: return@mutate
         val org = e.organizerId ?: return@mutate
@@ -144,6 +168,7 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
     var showShare by remember { mutableStateOf(false) }
     var showManage by remember { mutableStateOf(false) }
     var showPass by remember { mutableStateOf(false) }
+    var showFriends by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) }
 
     Scaffold(containerColor = c.background, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
@@ -197,13 +222,23 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                         }
                     }
                     Spacer(Modifier.height(Spacing.md))
-                    InfoRow(Icons.Outlined.CalendarMonth, Format.fullDate(e.startTime), Format.timeRange(e.startTime, e.endTime))
+                    InfoRow(Icons.Outlined.CalendarMonth, Format.fullDate(e.startTime),
+                        if (e.isOnline) OnlineEvents.timeLabel(e.startTime, e.timeZone) else Format.timeRange(e.startTime, e.endTime))
                     val context = LocalContext.current
-                    InfoRow(Icons.Outlined.Place, e.venueName, listOfNotNull(e.address, e.distanceKm?.let { "~${Geo.formatKm(it)} away" }).joinToString(" · "),
+                    if (e.isOnline) {
+                        InfoRow(Icons.Outlined.Videocam, "Online event", when {
+                            e.onlineUrl != null -> "Join link: ${e.onlineUrl}"
+                            ui.isOrganizer -> "Add the join link in Edit details"
+                            else -> "The join link appears here once you're going"
+                        }, action = if (e.onlineUrl != null) "Join" else null) { vm.openOnline() }
+                    } else InfoRow(Icons.Outlined.Place, e.venueName, listOfNotNull(e.address, e.distanceKm?.let { "~${Geo.formatKm(it)} away" }).joinToString(" · "),
                         action = "Directions") { Links.directions(context, e.point, e.venueName) }
-                    InfoRow(Icons.Outlined.ConfirmationNumber, if (e.isFree) "Free" else Format.price(e.price, e.currency),
-                        when { e.isExternal -> "On the official ticket page"; e.capacity == null -> "Open entry"; e.isFull -> "Full · waitlist open"; else -> "${e.spotsLeft ?: ((e.capacity ?: 0) - e.goingCount)} of ${e.capacity} spots left" })
-                    MapPreview(e.point, e.venueName)
+                    InfoRow(Icons.Outlined.ConfirmationNumber, when {
+                        e.ticketTypes.isNotEmpty() -> e.ticketTypes.minOf { it.price }.let { if (it <= 0.0) "Free tickets" else "From ${Format.price(it, e.currency)}" }
+                        e.isFree -> "Free"; else -> Format.price(e.price, e.currency) },
+                        when { e.isExternal -> "On the official ticket page"; e.ticketTypes.isNotEmpty() -> "${e.ticketTypes.size} ticket type${if (e.ticketTypes.size > 1) "s" else ""} below"
+                            e.capacity == null -> "Open entry"; e.isFull -> "Full · waitlist open"; else -> "${e.spotsLeft ?: ((e.capacity ?: 0) - e.goingCount)} of ${e.capacity} spots left" })
+                    if (!e.isOnline) MapPreview(e.point, e.venueName)
                     Spacer(Modifier.height(Spacing.lg))
                     // attendees
                     Row(Modifier.fillMaxWidth().clip(Radius.button).clickable(enabled = !e.isExternal) { navigate(AttendeesRoute(e.id)) }.padding(vertical = 6.dp),
@@ -215,7 +250,9 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                         AvatarStack(e.attendeePreview.map { it.avatarUrl to it.fullName }, 0, size = 30.dp)
                         if (!e.isExternal) Icon(Icons.Outlined.ChevronRight, null, tint = c.textTertiary)
                     }
+                    FriendsGoingRow(e) { showFriends = true }
                     Spacer(Modifier.height(Spacing.lg))
+                    TicketTypesSection(e, ui.busy, ui.isOrganizer, vm::claim, vm::contactOrganizer)
                     Text("About", style = NearbyTheme.type.titleSmall)
                     Spacer(Modifier.height(Spacing.sm))
                     Text(e.description?.ifBlank { null } ?: "No description yet.", style = NearbyTheme.type.body, color = c.textSecondary)
@@ -238,7 +275,8 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
     val e = ui.event.data
     if (showReport && e != null) ReportSheet("this event", { showReport = false }) { r, d -> vm.report(r, d); showReport = false }
     if (showShare && e != null) ShareSheet("event", e.id, e.title, Format.dayTime(e.startTime), e.venueName, Links.event(e.id), { showShare = false; vm.shared() }, navigate)
-    if (showPass && e != null) PassSheet(e.id, e.title, Format.dayTime(e.startTime), vm::pass) { showPass = false }
+    if (showPass && e != null) PassSheet(e.id, e.title, whenText(e.startTime, e.isOnline, e.timeZone), vm::pass) { showPass = false }
+    if (showFriends && e != null) FriendsGoingSheet(vm::friendsGoing, navigate) { showFriends = false }
     if (showManage && e != null) NearbyBottomSheet({ showManage = false }) {
         Text("Manage event", style = NearbyTheme.type.title, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
         SheetAction(Icons.Outlined.Edit, "Edit details", { showManage = false; navigate(CreateEventRoute(editId = e.id)) })
@@ -272,7 +310,7 @@ private fun EventActionBar(e: EventDetail, ui: EventUi, vm: EventViewModel, onMa
                         { rsvpMenu = true }, Modifier.fillMaxWidth(), if (e.myRsvp == RsvpStatus.GOING) ButtonVariant.Success else ButtonVariant.Secondary,
                         icon = Icons.Outlined.ExpandMore, loading = ui.busy)
                     DropdownMenu(rsvpMenu, { rsvpMenu = false }, containerColor = c.surface) {
-                        if (e.myRsvp != RsvpStatus.GOING) DropdownMenuItem({ Text(if (e.isFull) "Join waitlist" else "Going") }, { rsvpMenu = false; vm.rsvp(RsvpStatus.GOING) })
+                        if (e.myRsvp != RsvpStatus.GOING) DropdownMenuItem({ Text(if (e.ticketTypes.isNotEmpty()) "Get a ticket" else if (e.isFull) "Join waitlist" else "Going") }, { rsvpMenu = false; vm.join() })
                         if (e.myRsvp != RsvpStatus.INTERESTED) DropdownMenuItem({ Text("Interested") }, { rsvpMenu = false; vm.rsvp(RsvpStatus.INTERESTED) })
                         if (e.myRsvp != RsvpStatus.MAYBE) DropdownMenuItem({ Text("Maybe") }, { rsvpMenu = false; vm.rsvp(RsvpStatus.MAYBE) })
                         DropdownMenuItem({ Text("Cancel RSVP", color = c.danger) }, { rsvpMenu = false; vm.rsvp(RsvpStatus.CANCELLED) })
@@ -280,8 +318,8 @@ private fun EventActionBar(e: EventDetail, ui: EventUi, vm: EventViewModel, onMa
                 }
                 else -> {
                     NearbyButton("Interested", { vm.rsvp(RsvpStatus.INTERESTED) }, Modifier.weight(0.8f), ButtonVariant.Secondary, icon = Icons.Outlined.StarOutline)
-                    NearbyButton(when { e.isFull -> "Join waitlist"; e.registrationMethod == RegistrationMethod.APPROVAL -> "Register"; else -> "Join event" },
-                        { vm.rsvp(RsvpStatus.GOING) }, Modifier.weight(1.2f), loading = ui.busy)
+                    NearbyButton(when { e.ticketTypes.isNotEmpty() -> "Get a ticket"; e.isFull -> "Join waitlist"; e.registrationMethod == RegistrationMethod.APPROVAL -> "Register"; else -> "Join event" },
+                        vm::join, Modifier.weight(1.2f), loading = ui.busy)
                 }
             }
             if (!ui.isOrganizer && !e.isExternal && e.organizerId != null)

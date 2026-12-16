@@ -82,4 +82,36 @@ class ComponentUiTest {
         rule.onNodeWithText("Submit report").performClick()
         assertEquals(ReportReason.SCAM, submitted)
     }
+
+    private val detail = EventDetail(id = "t", title = "Tech Tuesday", category = "technology", venueName = "Hub", latitude = 13.0, longitude = 80.2,
+        startTime = Instant.now().plusSeconds(86400), organizerId = "org",
+        ticketTypes = listOf(TicketType("free", "t", "General", quantity = 10, soldCount = 4), TicketType("vip", "t", "Front row", price = 299.0)))
+
+    @Test fun ticketTypesClaimFreeAndExplainPaid() {
+        val claimed = mutableListOf<String>(); var contacted = false
+        rule.setContent { NearbyTheme { androidx.compose.foundation.layout.Column {
+            app.nearby.feature.event.TicketTypesSection(detail, busy = false, isOrganizer = false, onClaim = { claimed += it.id }, onContact = { contacted = true }) } } }
+        rule.onNodeWithText("Free · 6 left").assertExists()
+        rule.onNodeWithText("Get ticket").performClick()
+        assertEquals(listOf("free"), claimed)
+        rule.onNodeWithText("Buy").performClick()
+        rule.onNodeWithText("Paying for tickets in the app isn't available yet", substring = true).assertExists()
+        rule.onNodeWithText("Message organizer").performClick()
+        assertTrue(contacted)
+    }
+
+    @Test fun myTicketShowsAsYourTicket() {
+        rule.setContent { NearbyTheme { androidx.compose.foundation.layout.Column {
+            app.nearby.feature.event.TicketTypesSection(detail.copy(myRsvp = RsvpStatus.GOING, myTicketTypeId = "free"), false, false, {}, {}) } } }
+        rule.onNodeWithText("Your ticket").assertExists()
+        rule.onNodeWithText("Get ticket").assertDoesNotExist()
+    }
+
+    @Test fun friendsGoingRowNamesFriends() {
+        var opened = false
+        val e = detail.copy(friendsGoing = 3, friendsPreview = listOf(UserSummary("a", "Asha Raman"), UserSummary("m", "Meera Iyer")))
+        rule.setContent { NearbyTheme { app.nearby.feature.event.FriendsGoingRow(e) { opened = true } } }
+        rule.onNodeWithText("Asha, Meera and 1 other are going").performClick()
+        assertTrue(opened)
+    }
 }

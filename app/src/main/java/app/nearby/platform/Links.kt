@@ -68,6 +68,34 @@ object Links {
         return File(dir, "share-${System.currentTimeMillis()}.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
+    /**
+     * The pass as a picture (QR code, code, event, when), to keep in the gallery or send to someone holding the door.
+     * Made on the phone; nothing is uploaded. (Google Wallet passes need a Wallet issuer account and a signing key.)
+     */
+    fun passImage(context: Context, title: String, whenText: String, code: String, qr: Bitmap): File {
+        val w = 1080; val h = 1500
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF2A1655.toInt(), 0xFF101114.toInt(), Shader.TileMode.CLAMP) })
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF7A59.toInt(); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 44f }
+        c.drawText("NEARBY PASS", 90f, 150f, text)
+        text.color = Color.WHITE; text.textSize = 72f
+        var y = 260f
+        wrap(title, text, w - 180f).take(3).forEach { c.drawText(it, 90f, y, text); y += 88f }
+        val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA1A1AA.toInt(); textSize = 46f }
+        c.drawText(whenText, 90f, y + 10f, sub)
+        val box = RectF(190f, y + 80f, w - 190f, y + 80f + (w - 380f))
+        c.drawRoundRect(box, 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val inset = 40f
+        c.drawBitmap(qr, null, RectF(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset), Paint().apply { isFilterBitmap = false })
+        val mono = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.MONOSPACE; textSize = 84f; textAlign = Paint.Align.CENTER; letterSpacing = 0.15f }
+        c.drawText(if (code.length == 8) "${code.take(4)}-${code.drop(4)}" else code, w / 2f, box.bottom + 130f, mono)
+        sub.textAlign = Paint.Align.CENTER; sub.textSize = 38f
+        c.drawText("Show this at the door", w / 2f, box.bottom + 200f, sub)
+        val dir = File(context.cacheDir, "shares").apply { mkdirs() }
+        return File(dir, "pass-${System.currentTimeMillis()}.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
     private fun wrap(s: String, p: Paint, max: Float): List<String> {
         val lines = mutableListOf<String>(); var cur = ""
         s.split(" ").forEach { word -> val t = if (cur.isEmpty()) word else "$cur $word"; if (p.measureText(t) > max && cur.isNotEmpty()) { lines += cur; cur = word } else cur = t }
