@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node run.mjs ../migrations smoke.sql",
-    "test:pending": "rm -rf .pending-run && mkdir .pending-run && cp ../migrations/*.sql ../pending/*.sql .pending-run/ && node run.mjs .pending-run check_in.sql; s=$?; rm -rf .pending-run; exit $s"
+    "test:check-in": "node run.mjs ../migrations check_in.sql"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.2",

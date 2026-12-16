@@ -1,4 +1,4 @@
--- Smoke test for supabase/pending/20261215000006_check_in.sql (run: npm run test:pending).
+-- Smoke test for supabase/migrations/20261215000006_check_in.sql (run: npm run test:check-in).
 insert into auth.users (id, phone) values
   ('00000000-0000-0000-0000-00000000000a', '+911'), ('00000000-0000-0000-0000-00000000000b', '+912'), ('00000000-0000-0000-0000-00000000000c', '+913');
 create or replace function pg_temp.as_user(u text) returns void language sql as $$ select set_config('request.jwt.claim.sub', u, false) $$;

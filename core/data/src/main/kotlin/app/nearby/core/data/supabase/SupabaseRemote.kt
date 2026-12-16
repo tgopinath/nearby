@@ -231,7 +231,7 @@ class SupabaseRemote(
     override suspend fun myEvents() = rpcAs("my_events", ListSerializer(EventSummary.serializer()))
     override suspend fun invite(itemType: String, itemId: String, userId: String) { rpc("invite_to_item", obj("p_item_type" to itemType, "p_item" to itemId, "p_user" to userId)) }
 
-    // ================================================================ paperless check-in (supabase/pending/20261215000006_check_in.sql)
+    // ================================================================ paperless check-in (supabase/migrations/20261215000006_check_in.sql)
     override suspend fun myPass(eventId: String) = rpcAs("my_event_pass", EventPass.serializer(), obj("p_event" to eventId))
     override suspend fun guestList(eventId: String) = rpcAs("event_guest_list", ListSerializer(Guest.serializer()), obj("p_event" to eventId))
     override suspend fun checkInByCode(eventId: String, code: String) = rpcAs("check_in_by_code", Guest.serializer(), obj("p_event" to eventId, "p_code" to code))
