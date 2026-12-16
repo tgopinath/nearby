@@ -22,8 +22,8 @@ android {
     namespace = "app.nearby"
     defaultConfig {
         applicationId = "app.nearby"
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         buildConfigField("String", "SUPABASE_URL", "\"${secret("nearby.supabaseUrl")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${secret("nearby.supabaseAnonKey")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${secret("nearby.googleWebClientId")}\"")
