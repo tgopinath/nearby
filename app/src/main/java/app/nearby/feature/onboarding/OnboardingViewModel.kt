@@ -159,6 +159,19 @@ class OnboardingViewModel @Inject constructor(
         }
     }
 
+    /** Google sign-in by itself when the screen opens: no tap for someone who used it here before. */
+    fun autoGoogleSignIn(activityContext: Context, returningOnly: Boolean, onSignedIn: (needsProfile: Boolean) -> Unit) = viewModelScope.launch {
+        if (auth.isDemo || _ui.value.busy) return@launch
+        val rawNonce = UUID.randomUUID().toString()
+        val hashed = MessageDigest.getInstance("SHA-256").digest(rawNonce.toByteArray()).joinToString("") { "%02x".format(it) }
+        val token = com.baniantree.signin.autoGoogleIdToken(activityContext, BuildConfig.GOOGLE_WEB_CLIENT_ID, hashed, returningOnly) ?: return@launch
+        if (_ui.value.busy) return@launch
+        _ui.update { it.copy(busy = true, error = null) }
+        runCatching { auth.signInWithGoogle(token, rawNonce) }
+            .onSuccess { s -> _ui.update { it.copy(busy = false) }; onSignedIn(s is AuthState.NeedsProfile) }
+            .onFailure { e -> _ui.update { it.copy(busy = false, error = e.userMessage()) } }
+    }
+
     // ---------------------------------------------------------------- profile
     fun setFullName(v: String) = _ui.update { it.copy(fullName = v.take(80)) }
     fun setBio(v: String) = _ui.update { it.copy(bio = v.take(280)) }

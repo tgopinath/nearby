@@ -130,7 +130,7 @@ fun SettingsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, onSignedOut: () 
         }
     }
     when (confirm) {
-        "signout" -> ConfirmDialog("Sign out?", "You can sign back in any time.", "Sign out", { confirm = null; vm.signOut(onSignedOut) }, { confirm = null })
+        "signout" -> ConfirmDialog("Sign out?", "You can sign back in any time.", "Sign out", { confirm = null; com.baniantree.signin.GoogleSignIn.signedOut(context); vm.signOut(onSignedOut) }, { confirm = null })
         "delete" -> AlertDialog(onDismissRequest = { confirm = null }, containerColor = c.surface,
             title = { Text("Delete your account?") },
             text = { Column {
@@ -139,7 +139,7 @@ fun SettingsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, onSignedOut: () 
                 Spacer(Modifier.height(Spacing.md))
                 NearbyTextField(typed, { typed = it }, "Type DELETE to confirm")
             } },
-            confirmButton = { TextButton(onClick = { confirm = null; vm.deleteAccount(onSignedOut) }, enabled = typed == "DELETE") { Text("Delete forever", color = c.danger) } },
+            confirmButton = { TextButton(onClick = { confirm = null; com.baniantree.signin.GoogleSignIn.signedOut(context); vm.deleteAccount(onSignedOut) }, enabled = typed == "DELETE") { Text("Delete forever", color = c.danger) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } })
     }
 }

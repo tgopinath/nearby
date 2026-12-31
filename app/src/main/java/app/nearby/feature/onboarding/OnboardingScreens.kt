@@ -218,6 +218,7 @@ fun SignUpScreen(vm: OnboardingViewModel, login: Boolean, onPhone: () -> Unit, o
     val ui by vm.ui.collectAsState()
     val c = NearbyTheme.colors
     val context = LocalContext.current
+    LaunchedEffect(Unit) { vm.autoGoogleSignIn(context, returningOnly = !login, onSignedIn) }
     Column(Modifier.fillMaxSize().background(c.background).glow(c.accent, c.accentSecondary).systemBarsPadding().padding(Spacing.lg)) {
         IconButton(onClick = onBack, Modifier.offset(x = (-12).dp)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
         Spacer(Modifier.weight(0.5f))
