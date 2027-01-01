@@ -1,5 +1,7 @@
 package app.nearby.core.designsystem.component
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.tr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -13,8 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +66,7 @@ fun EventCard(
     Column(
         modifier.width(width).pressScale(interaction).clip(Radius.card).background(c.surface).border(1.dp, c.border, Radius.card)
             .clickable(interaction, null, onClick = onClick)
-            .semantics(mergeDescendants = false) { contentDescription = "${event.title}, ${Format.dayTime(event.startTime)}, ${event.venueName}" },
+            .semantics(mergeDescendants = false) { contentDescription = tr("${event.title}, ${Format.dayTime(event.startTime)}, ${event.venueName}") },
     ) {
         Box(Modifier.fillMaxWidth().height(164.dp)) {
             CoverImage(event.coverImage, event.category, null, Modifier.fillMaxSize())
@@ -83,7 +85,7 @@ fun EventCard(
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(Format.dayTime(event.startTime).uppercase(), style = NearbyTheme.type.overline, color = c.accentSecondary)
             Spacer(Modifier.height(4.dp))
-            Text(event.title, style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 44.dp))
+            Text(asTyped(event.title), style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 44.dp))
             Spacer(Modifier.height(6.dp))
             MetaLine(if (event.isOnline) Icons.Outlined.Videocam else Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
             Spacer(Modifier.height(10.dp))
@@ -154,7 +156,7 @@ fun EventRowCard(event: EventSummary, onClick: () -> Unit, onToggleSave: () -> U
         Column(Modifier.weight(1f)) {
             Text(Format.dayTime(event.startTime), style = NearbyTheme.type.overline, color = c.accentSecondary)
             Spacer(Modifier.height(2.dp))
-            Text(event.title, style = NearbyTheme.type.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(asTyped(event.title), style = NearbyTheme.type.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             MetaLine(if (event.isOnline) Icons.Outlined.Videocam else Icons.Outlined.Place, listOfNotNull(event.venueName, Geo.formatKm(event.distanceKm).ifEmpty { null }).joinToString(" · "))
             if (reason != null) { Spacer(Modifier.height(2.dp)); Text(reason, style = NearbyTheme.type.labelSmall, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -189,7 +191,7 @@ fun ActivityCard(activity: ActivitySummary, onClick: () -> Unit, onJoin: () -> U
             if (activity.isSample) SampleBadge()
         }
         Spacer(Modifier.height(10.dp))
-        Text(activity.title, style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 44.dp))
+        Text(asTyped(activity.title), style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.heightIn(min = 44.dp))
         Spacer(Modifier.height(6.dp))
         MetaLine(Icons.Outlined.Place, listOfNotNull(activity.meetingPlace, Geo.formatKm(activity.distanceKm).ifEmpty { null }).joinToString(" · "))
         Spacer(Modifier.height(12.dp))
@@ -240,7 +242,7 @@ fun CommunityCard(community: CommunitySummary, onClick: () -> Unit, onJoin: () -
                 CoverImage(community.iconImage, community.category, null, Modifier.fillMaxSize(), iconSize = 20.dp)
             }
             Column(Modifier.offset(y = (-14).dp)) {
-                Text(community.name, style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(asTyped(community.name), style = NearbyTheme.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(listOfNotNull("${Format.compact(community.memberCount)} members", community.city, Geo.formatKm(community.distanceKm).ifEmpty { null }).joinToString(" · "),
                     style = NearbyTheme.type.labelSmall, color = c.textSecondary, maxLines = 1)
@@ -266,7 +268,7 @@ fun PlaceCard(place: Place, onClick: () -> Unit, modifier: Modifier = Modifier, 
             if (place.isSample) SampleBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         Column(Modifier.padding(12.dp)) {
-            Text(place.name, style = NearbyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(asTyped(place.name), style = NearbyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (place.rating != null) { Icon(Icons.Outlined.StarOutline, null, tint = c.warning, modifier = Modifier.size(14.dp)); Text(" ${place.rating}", style = NearbyTheme.type.labelSmall, color = c.text); Text(" · ", color = c.textTertiary) }
@@ -291,7 +293,7 @@ fun UserRow(user: UserSummary, modifier: Modifier = Modifier, subtitle: String? 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(user.fullName, style = NearbyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(asTyped(user.fullName), style = NearbyTheme.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (user.isVerified) { Spacer(Modifier.width(4.dp)); Icon(Icons.Filled.Verified, "Verified", tint = c.accent, modifier = Modifier.size(14.dp)) }
             }
             val sub = subtitle ?: user.username?.let { "@$it" }
@@ -315,7 +317,7 @@ fun ProfileCard(name: String, username: String?, avatar: String?, bio: String?, 
                     Text(name, style = NearbyTheme.type.titleSmall, color = c.text)
                     if (verified) { Spacer(Modifier.width(4.dp)); Icon(Icons.Filled.Verified, "Verified", tint = c.accent, modifier = Modifier.size(16.dp)) }
                 }
-                if (username != null) Text("@$username", style = NearbyTheme.type.bodySmall, color = c.textSecondary)
+                if (username != null) Text(asTyped("@$username"), style = NearbyTheme.type.bodySmall, color = c.textSecondary)
             }
             action?.invoke()
         }

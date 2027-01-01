@@ -1,5 +1,6 @@
 package app.nearby.platform
 
+import com.baniantree.lang.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -33,7 +34,7 @@ object Links {
 
     fun shareText(context: Context, text: String, image: File? = null, whatsapp: Boolean = false) {
         val send = Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_TEXT, tr(text))
             if (image != null) {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(context, "${context.packageName}.files", image))
@@ -41,7 +42,7 @@ object Links {
             } else type = "text/plain"
             if (whatsapp) setPackage("com.whatsapp")
         }
-        try { context.startActivity(if (whatsapp) send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent.createChooser(send, "Share via").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        try { context.startActivity(if (whatsapp) send.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else Intent.createChooser(send, tr("Share via")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: ActivityNotFoundException) { if (whatsapp) shareText(context, text, image, whatsapp = false) }
     }
 
@@ -53,17 +54,17 @@ object Links {
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF2A1655.toInt(), 0xFF101114.toInt(), Shader.TileMode.CLAMP) })
         c.drawCircle(w * 0.85f, h * 0.12f, 360f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(w * 0.85f, h * 0.12f, 360f, 0x66FF7A59, 0x00FF7A59, Shader.TileMode.CLAMP) })
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-        text.textSize = 44f; text.color = 0xFFFF7A59.toInt(); c.drawText(tag.uppercase(), 90f, 200f, text)
+        text.textSize = 44f; text.color = 0xFFFF7A59.toInt(); c.drawText(tr(tag).uppercase(), 90f, 200f, text)
         text.color = Color.WHITE; text.textSize = 92f
         var y = 330f
         wrap(title, text, w - 180f).take(4).forEach { c.drawText(it, 90f, y, text); y += 110f }
         val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA1A1AA.toInt(); textSize = 48f }
-        y += 40f; c.drawText(whenText, 90f, y, sub); y += 70f
-        wrap(whereText, sub, w - 180f).take(2).forEach { c.drawText(it, 90f, y, sub); y += 64f }
+        y += 40f; c.drawText(tr(whenText), 90f, y, sub); y += 70f
+        wrap(tr(whereText), sub, w - 180f).take(2).forEach { c.drawText(it, 90f, y, sub); y += 64f }
         val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(90f, 0f, 700f, 0f, 0xFF8B5CF6.toInt(), 0xFFFF7A59.toInt(), Shader.TileMode.CLAMP) }
         c.drawRoundRect(RectF(90f, h - 260f, 620f, h - 150f), 55f, 55f, pill)
-        text.textSize = 52f; c.drawText("Join on Nearby", 140f, h - 188f, text)
-        sub.textSize = 40f; c.drawText("Your city. Your people. Your moments.", 90f, h - 70f, sub)
+        text.textSize = 52f; c.drawText(tr("Join on Nearby"), 140f, h - 188f, text)
+        sub.textSize = 40f; c.drawText(tr("Your city. Your people. Your moments."), 90f, h - 70f, sub)
         val dir = File(context.cacheDir, "shares").apply { mkdirs() }
         return File(dir, "share-${System.currentTimeMillis()}.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
@@ -78,12 +79,12 @@ object Links {
         val c = Canvas(bmp)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF2A1655.toInt(), 0xFF101114.toInt(), Shader.TileMode.CLAMP) })
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF7A59.toInt(); typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textSize = 44f }
-        c.drawText("NEARBY PASS", 90f, 150f, text)
+        c.drawText(tr("NEARBY PASS"), 90f, 150f, text)
         text.color = Color.WHITE; text.textSize = 72f
         var y = 260f
         wrap(title, text, w - 180f).take(3).forEach { c.drawText(it, 90f, y, text); y += 88f }
         val sub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFA1A1AA.toInt(); textSize = 46f }
-        c.drawText(whenText, 90f, y + 10f, sub)
+        c.drawText(tr(whenText), 90f, y + 10f, sub)
         val box = RectF(190f, y + 80f, w - 190f, y + 80f + (w - 380f))
         c.drawRoundRect(box, 40f, 40f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
         val inset = 40f
@@ -91,7 +92,7 @@ object Links {
         val mono = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.MONOSPACE; textSize = 84f; textAlign = Paint.Align.CENTER; letterSpacing = 0.15f }
         c.drawText(if (code.length == 8) "${code.take(4)}-${code.drop(4)}" else code, w / 2f, box.bottom + 130f, mono)
         sub.textAlign = Paint.Align.CENTER; sub.textSize = 38f
-        c.drawText("Show this at the door", w / 2f, box.bottom + 200f, sub)
+        c.drawText(tr("Show this at the door"), w / 2f, box.bottom + 200f, sub)
         val dir = File(context.cacheDir, "shares").apply { mkdirs() }
         return File(dir, "pass-${System.currentTimeMillis()}.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }

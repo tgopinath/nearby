@@ -1,5 +1,6 @@
 package app.nearby
 
+import com.baniantree.lang.KeepLayout
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
             NearbyTheme(mode) {
                 if (ready) {
                     NotificationPermission(auth is AuthState.SignedIn)
-                    NearbyNavHost(auth, settings?.onboardingDone == true, premium, link) { vm.deepLink.value = null }
+                    KeepLayout { NearbyNavHost(auth, settings?.onboardingDone == true, premium, link) { vm.deepLink.value = null } }
                 }
             }
         }

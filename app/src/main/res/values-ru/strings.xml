@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">Твой город. Твои люди. Твои моменты.</string>
+    <string name="channel_messages">Сообщения</string>
+    <string name="channel_activity">Активность и напоминания</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">당신의 도시. 당신의 사람들. 당신의 순간.</string>
+    <string name="channel_messages">메시지</string>
+    <string name="channel_activity">활동 및 알림</string>
+</resources>

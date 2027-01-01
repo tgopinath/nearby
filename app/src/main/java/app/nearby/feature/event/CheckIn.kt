@@ -1,5 +1,8 @@
 package app.nearby.feature.event
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,7 +65,7 @@ fun qrBitmap(text: String, size: Int = 512): Bitmap {
     return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
 }
 
-private val timeFmt = DateTimeFormatter.ofPattern("h:mm a").withZone(ZoneId.systemDefault())
+private val timeFmt get() = DateTimeFormatter.ofPattern("h:mm a").withZone(ZoneId.systemDefault())
 
 // ================================================================== attendee: my pass
 /** The attendee's paperless pass: QR code + readable code. Loads from cache when there's no signal at the venue. */
@@ -87,7 +90,7 @@ fun PassSheet(eventId: String, title: String, whenText: String, load: suspend ()
                     }
                     Spacer(Modifier.height(Spacing.md))
                     Text(CheckIn.format(p.code), fontFamily = FontFamily.Monospace, fontSize = 26.sp, letterSpacing = 3.sp,
-                        modifier = Modifier.semantics { contentDescription = "Pass code ${p.code.toList().joinToString(" ")}" })
+                        modifier = Modifier.semantics { contentDescription = tr("Pass code ${p.code.toList().joinToString(" ")}") })
                     Spacer(Modifier.height(Spacing.sm))
                     if (p.checkedInAt != null) NearbyBadge("Checked in at ${timeFmt.format(p.checkedInAt)}", BadgeTone.Success, icon = Icons.Filled.CheckCircle)
                     else Text("Show this at the door. The host scans it or types the code. It works without signal once opened.",

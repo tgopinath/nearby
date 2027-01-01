@@ -1,5 +1,8 @@
 package app.nearby.feature.search
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -226,7 +229,7 @@ fun InviteScreen(onBack: () -> Unit, vm: InviteViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val c = NearbyTheme.colors
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(tr(it)) } }
     val link = when (vm.route.itemType) { "event" -> Links.event(vm.route.itemId); "activity" -> Links.activity(vm.route.itemId); else -> Links.community(vm.route.itemId) }
     NearbyScaffold("Invite to ${vm.route.title}", onBack, snackbar = snackbar) { pad ->
         Column(Modifier.padding(pad)) {

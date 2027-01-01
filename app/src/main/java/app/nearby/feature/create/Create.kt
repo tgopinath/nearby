@@ -1,5 +1,9 @@
 package app.nearby.feature.create
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.tr
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -427,7 +431,7 @@ private fun VenueField(v: VenueState, error: String?, onClick: () -> Unit) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(c.accent.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Place, null, tint = c.accent) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(v.name.ifBlank { "Choose a public venue" }, style = NearbyTheme.type.label, color = if (v.name.isBlank()) c.textTertiary else c.text)
+                Text(asTyped(v.name.ifBlank { tr("Choose a public venue") }), style = NearbyTheme.type.label, color = if (v.name.isBlank()) c.textTertiary else c.text)
                 if (v.address != null) Text(v.address, style = NearbyTheme.type.bodySmall, color = c.textSecondary, maxLines = 1)
             }
             Icon(Icons.Outlined.Search, null, tint = c.textSecondary)

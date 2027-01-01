@@ -1,5 +1,8 @@
 package app.nearby.feature.onboarding
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.Manifest
 import android.app.DatePickerDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -295,7 +298,7 @@ private fun OtpBoxes(code: String, onChange: (String) -> Unit, onDone: () -> Uni
                 }
             }
         },
-        modifier = Modifier.semantics { contentDescription = "One-time code" },
+        modifier = Modifier.semantics { contentDescription = tr("One-time code") },
     )
 }
 

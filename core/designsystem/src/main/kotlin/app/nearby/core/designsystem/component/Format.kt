@@ -11,9 +11,9 @@ import java.util.Locale
 
 object Format {
     private val zone get() = ZoneId.systemDefault()
-    private val time = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
-    private val dayMonth = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
-    private val full = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
+    private val time get() = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault())
+    private val dayMonth get() = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
+    private val full get() = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault())
 
     fun dayTime(i: Instant, now: Instant = Instant.now()): String {
         val d = LocalDate.ofInstant(i, zone); val today = LocalDate.ofInstant(now, zone)

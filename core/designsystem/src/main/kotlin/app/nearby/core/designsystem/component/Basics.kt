@@ -1,5 +1,8 @@
 package app.nearby.core.designsystem.component
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import androidx.compose.animation.core.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -84,8 +87,8 @@ fun IconCircleButton(icon: ImageVector, contentDescription: String, onClick: () 
     Box(modifier) {
         Box(
             Modifier.size(size).clip(CircleShape).background(background)
-                .clickable(role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
-                .semantics { this.contentDescription = contentDescription },
+                .clickable(role = Role.Button, onClickLabel = tr(contentDescription), onClick = onClick)
+                .semantics { this.contentDescription = tr(contentDescription) },
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.48f)) }
         if (badge > 0) Box(
@@ -247,7 +250,7 @@ fun Avatar(url: String?, name: String, size: Dp = 40.dp, modifier: Modifier = Mo
             Text(initials, style = if (size >= 64.dp) NearbyTheme.type.title else NearbyTheme.type.labelSmall, color = Color.White)
         }
     } else {
-        SubcomposeAsyncImage(model = url, contentDescription = "$name's photo", contentScale = ContentScale.Crop, modifier = base.background(c.surfaceRaised),
+        SubcomposeAsyncImage(model = url, contentDescription = tr("$name's photo"), contentScale = ContentScale.Crop, modifier = base.background(c.surfaceRaised),
             error = { Box(Modifier.fillMaxSize().background(c.surfaceRaised), contentAlignment = Alignment.Center) { Text(initials, color = c.text) } })
     }
 }
@@ -276,7 +279,7 @@ fun CoverImage(url: String?, category: String?, contentDescription: String?, mod
     }
     Box(modifier) {
         if (url.isNullOrBlank()) fallback()
-        else SubcomposeAsyncImage(model = url, contentDescription = contentDescription, contentScale = ContentScale.Crop,
+        else SubcomposeAsyncImage(model = url, contentDescription = tr(contentDescription), contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(), loading = { Shimmer(Modifier.fillMaxSize()) }, error = { fallback() })
     }
 }

@@ -1,5 +1,8 @@
 package app.nearby.navigation
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -204,12 +207,12 @@ private fun BottomBar(dest: androidx.navigation.NavDestination?, onSelect: (Any)
                     // Floating, visually prominent Create action
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(Modifier.offset(y = (-14).dp).size(60.dp).shadow(14.dp, CircleShape, spotColor = c.accent).clip(CircleShape).background(c.accentGradient)
-                            .clickable(role = Role.Button) { onSelect(t.route) }.semantics { contentDescription = "Create" }, contentAlignment = Alignment.Center) {
+                            .clickable(role = Role.Button) { onSelect(t.route) }.semantics { contentDescription = tr("Create") }, contentAlignment = Alignment.Center) {
                             Icon(Icons.Filled.Add, null, tint = Color.White, modifier = Modifier.size(30.dp))
                         }
                     }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { onSelect(t.route) }.semantics { contentDescription = t.label },
+                    Column(Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { onSelect(t.route) }.semantics { contentDescription = tr(t.label) },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(if (selected) t.selectedIcon else t.icon, null, tint = if (selected) c.accent else c.textSecondary)
                         Spacer(Modifier.height(2.dp))

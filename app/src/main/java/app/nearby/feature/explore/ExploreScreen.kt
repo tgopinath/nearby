@@ -1,5 +1,8 @@
 package app.nearby.feature.explore
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -221,7 +224,7 @@ private fun MarkerPreview(item: MapItem, vm: ExploreViewModel, navigate: (Any) -
             is MapItem.Comm -> CommunityCard(item.c, { navigate(CommunityDetailRoute(item.c.id)) }, { vm.joinCommunity(item.c) }, Modifier.fillMaxWidth().shadow(12.dp, Radius.card), width = androidx.compose.ui.unit.Dp.Unspecified)
             is MapItem.Pl -> Row(Modifier.fillMaxWidth().shadow(12.dp, Radius.card).clip(Radius.card).background(c.surface).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(item.p.name, style = NearbyTheme.type.titleSmall)
+                    Text(asTyped(item.p.name), style = NearbyTheme.type.titleSmall)
                     Text(listOfNotNull(item.p.address, Geo.formatKm(item.p.distanceKm)).joinToString(" · "), style = NearbyTheme.type.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.p.attribution != null) Text(item.p.attribution!!, style = NearbyTheme.type.labelSmall, color = c.textTertiary)
                 }

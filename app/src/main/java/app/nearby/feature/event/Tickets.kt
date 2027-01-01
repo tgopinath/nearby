@@ -1,5 +1,8 @@
 package app.nearby.feature.event
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -144,7 +147,7 @@ fun MyTicketsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: MyTicketsVi
                         Row(Modifier.fillMaxWidth().clip(Radius.card).background(c.surface).border(1.dp, c.border, Radius.card).clickable { open = t }.padding(Spacing.md),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(t.event.title, style = NearbyTheme.type.label)
+                                Text(asTyped(t.event.title), style = NearbyTheme.type.label)
                                 Text(whenText(t.event.startTime, t.event.isOnline, t.event.timeZone), style = NearbyTheme.type.bodySmall, color = c.textSecondary)
                                 Text(listOfNotNull(t.event.venueName, t.ticketName, if (t.price > 0) "Paid ${Format.price(t.price, t.currency)}" else "Free").joinToString(" · "),
                                     style = NearbyTheme.type.bodySmall, color = c.textSecondary)

@@ -1,5 +1,9 @@
 package app.nearby.feature.messages
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -85,12 +89,12 @@ fun InboxScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: InboxViewModel 
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(cv.title ?: "Chat", style = NearbyTheme.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(asTyped(cv.title ?: tr("Chat")), style = NearbyTheme.type.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     cv.lastMessageAt?.let { Text(Format.relative(it), style = NearbyTheme.type.labelSmall, color = if (cv.unread > 0) c.accent else c.textTertiary) }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (cv.isMuted) { Icon(Icons.Outlined.NotificationsOff, "Muted", Modifier.size(14.dp), tint = c.textTertiary); Spacer(Modifier.width(4.dp)) }
-                                    Text(cv.lastMessagePreview ?: if (cv.type == ConversationType.DIRECT) "Start the conversation" else "${cv.memberCount} members",
+                                    Text(asTyped(cv.lastMessagePreview ?: tr(if (cv.type == ConversationType.DIRECT) "Start the conversation" else "${cv.memberCount} members")),
                                         style = NearbyTheme.type.bodySmall, color = if (cv.unread > 0) c.text else c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (cv.unread > 0) Box(Modifier.size(22.dp).clip(RoundedCornerShape(50)).background(c.accent), contentAlignment = Alignment.Center) {
                                         Text("${cv.unread}", style = NearbyTheme.type.overline, color = Color.White)
@@ -191,7 +195,7 @@ fun ChatScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: ChatViewModel = 
     val draft by vm.draft.collectAsState()
     val c = NearbyTheme.colors
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.toast.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.toast.collect { snackbar.showSnackbar(tr(it)) } }
     val list = rememberLazyListState()
     LaunchedEffect(messages.firstOrNull()?.clientId) { if (messages.isNotEmpty()) list.animateScrollToItem(0) }
     val nearTop by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= messages.size - 3 } ?: false } }
@@ -244,7 +248,7 @@ fun ChatScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: ChatViewModel = 
                             CoverImage(url, null, "Photo", Modifier.size(220.dp, 180.dp).clip(Radius.badge))
                             if (m.content != null) Spacer(Modifier.height(6.dp))
                         }
-                        m.content?.let { t -> Text(t, style = NearbyTheme.type.body, color = if (mine) Color.White else c.text) }
+                        m.content?.let { t -> Text(asTyped(t), style = NearbyTheme.type.body, color = if (mine) Color.White else c.text) }
                         Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
                             Text(Format.messageTime(m.createdAt), style = NearbyTheme.type.labelSmall, color = if (mine) Color.White.copy(alpha = 0.7f) else c.textTertiary)
                             if (mine) {

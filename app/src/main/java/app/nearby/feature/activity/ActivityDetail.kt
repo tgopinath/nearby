@@ -1,5 +1,9 @@
 package app.nearby.feature.activity
 
+import com.baniantree.lang.tr
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -177,7 +181,7 @@ private fun ActivityBody(a: ActivitySummary, ui: ActivityUi, vm: ActivityViewMod
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(Categories.of(a.category).label.uppercase(), style = NearbyTheme.type.overline, color = c.accentSecondary)
-                Text(a.title, style = NearbyTheme.type.title)
+                Text(asTyped(a.title), style = NearbyTheme.type.title)
             }
         }
         Row(Modifier.padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -212,11 +216,11 @@ private fun ActivityBody(a: ActivitySummary, ui: ActivityUi, vm: ActivityViewMod
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Organizer", style = NearbyTheme.type.labelSmall, color = c.textSecondary)
-                Text(a.creatorName ?: "Organizer", style = NearbyTheme.type.label)
+                Text(asTyped(a.creatorName ?: tr("Organizer")), style = NearbyTheme.type.label)
             }
             TextButton(onClick = { navigate(UserProfileRoute(a.creatorId)) }) { Text("View profile", color = c.accent) }
         }
-        if (!a.description.isNullOrBlank()) { Spacer(Modifier.height(Spacing.md)); Text(a.description!!, style = NearbyTheme.type.body, color = c.textSecondary) }
+        if (!a.description.isNullOrBlank()) { Spacer(Modifier.height(Spacing.md)); Text(asTyped(a.description!!), style = NearbyTheme.type.body, color = c.textSecondary) }
         if (!a.groupRules.isNullOrBlank()) {
             Spacer(Modifier.height(Spacing.md)); Text("Group rules", style = NearbyTheme.type.titleSmall); Spacer(Modifier.height(4.dp))
             Text(a.groupRules!!, style = NearbyTheme.type.body, color = c.textSecondary)

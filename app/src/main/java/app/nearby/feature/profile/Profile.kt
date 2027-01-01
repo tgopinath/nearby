@@ -1,5 +1,8 @@
 package app.nearby.feature.profile
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -130,13 +133,13 @@ fun ProfileScreen(navigate: (Any) -> Unit, onBack: (() -> Unit)?, vm: ProfileVie
                     }
                     Spacer(Modifier.height(Spacing.md))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.fullName, style = NearbyTheme.type.title)
+                        Text(asTyped(p.fullName), style = NearbyTheme.type.title)
                         if (p.isVerified) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Verified, "Verified", tint = c.accent, modifier = Modifier.size(18.dp)) }
                         if (p.isPremium) { Spacer(Modifier.width(6.dp)); NearbyBadge("Premium", BadgeTone.Coral, icon = Icons.Outlined.WorkspacePremium) }
                         if (p.isSample) { Spacer(Modifier.width(6.dp)); SampleBadge() }
                     }
-                    Text("@${p.username}" + (p.city?.let { " · $it" } ?: ""), style = NearbyTheme.type.bodySmall, color = c.textSecondary)
-                    if (!p.bio.isNullOrBlank()) { Spacer(Modifier.height(Spacing.sm)); Text(p.bio!!, style = NearbyTheme.type.body) }
+                    Text(asTyped("@${p.username}" + (p.city?.let { " · $it" } ?: "")), style = NearbyTheme.type.bodySmall, color = c.textSecondary)
+                    if (!p.bio.isNullOrBlank()) { Spacer(Modifier.height(Spacing.sm)); Text(asTyped(p.bio!!), style = NearbyTheme.type.body) }
                     if (!ui.isMe && p.mutualCount > 0) {
                         Spacer(Modifier.height(Spacing.sm))
                         Row(verticalAlignment = Alignment.CenterVertically) {

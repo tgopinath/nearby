@@ -1,5 +1,8 @@
 package app.nearby.ui
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -204,7 +207,7 @@ fun VenuePickerSheet(initialQuery: String, center: GeoPoint, search: suspend (St
                     Icon(Icons.Outlined.Place, null, tint = c.accent)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, style = NearbyTheme.type.label)
+                        Text(asTyped(p.name), style = NearbyTheme.type.label)
                         Text(listOfNotNull(p.address, Geo.formatKm(Geo.roundedKm(Geo.distanceMeters(center, GeoPoint(p.latitude, p.longitude))))).joinToString(" · "),
                             style = NearbyTheme.type.bodySmall, color = c.textSecondary, maxLines = 1)
                     }

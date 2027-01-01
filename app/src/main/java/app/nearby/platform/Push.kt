@@ -1,5 +1,6 @@
 package app.nearby.platform
 
+import com.baniantree.lang.tr
 import android.Manifest
 import android.app.PendingIntent
 import android.content.Context
@@ -51,7 +52,7 @@ class NearbyMessagingService : FirebaseMessagingService() {
         val pi = PendingIntent.getActivity(this, link.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, if (type == "message") "messages" else "activity")
             .setSmallIcon(R.drawable.ic_notification).setColor(0xFF8B5CF6.toInt())
-            .setContentTitle(message.notification?.title ?: "Nearby").setContentText(message.notification?.body.orEmpty())
+            .setContentTitle(tr(message.notification?.title ?: "Nearby")).setContentText(tr(message.notification?.body.orEmpty()))
             .setAutoCancel(true).setContentIntent(pi).setGroup(type).build()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED || android.os.Build.VERSION.SDK_INT < 33)
             NotificationManagerCompat.from(this).notify(link.hashCode(), n)

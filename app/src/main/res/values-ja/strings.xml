@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">あなたの街。あなたの仲間。あなたの瞬間。</string>
+    <string name="channel_messages">メッセージ</string>
+    <string name="channel_activity">アクティビティと通知</string>
+</resources>

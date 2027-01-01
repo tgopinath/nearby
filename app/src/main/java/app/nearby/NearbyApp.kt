@@ -1,5 +1,6 @@
 package app.nearby
 
+import com.baniantree.lang.Lang
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -20,6 +21,7 @@ class NearbyApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        Lang.init(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("messages", getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel("activity", getString(R.string.channel_activity), NotificationManager.IMPORTANCE_DEFAULT))

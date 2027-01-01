@@ -1,5 +1,9 @@
 package app.nearby.feature.event
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -201,7 +205,7 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                         if (e.isSample) SampleBadge()
                     }
                     Spacer(Modifier.height(Spacing.sm))
-                    Text(e.title, style = NearbyTheme.type.headline)
+                    Text(asTyped(e.title), style = NearbyTheme.type.headline)
                     Spacer(Modifier.height(Spacing.md))
                     // organizer or provider
                     if (e.isExternal) {
@@ -214,7 +218,7 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                             Column(Modifier.weight(1f)) {
                                 Text("Organized by", style = NearbyTheme.type.labelSmall, color = c.textSecondary)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(o.fullName, style = NearbyTheme.type.label)
+                                    Text(asTyped(o.fullName), style = NearbyTheme.type.label)
                                     if (o.isVerified) { Spacer(Modifier.width(4.dp)); Icon(Icons.Filled.Verified, "Verified", tint = c.accent, modifier = Modifier.size(14.dp)) }
                                 }
                             }
@@ -255,7 +259,7 @@ fun EventDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: EventView
                     TicketTypesSection(e, ui.busy, ui.isOrganizer, vm::claim, vm::contactOrganizer)
                     Text("About", style = NearbyTheme.type.titleSmall)
                     Spacer(Modifier.height(Spacing.sm))
-                    Text(e.description?.ifBlank { null } ?: "No description yet.", style = NearbyTheme.type.body, color = c.textSecondary)
+                    Text(asTyped(e.description?.ifBlank { null } ?: tr("No description yet.")), style = NearbyTheme.type.body, color = c.textSecondary)
                     if (!e.isExternal && e.myRsvp == RsvpStatus.GOING) {
                         Spacer(Modifier.height(Spacing.md))
                         if (e.status != "cancelled") {
@@ -414,7 +418,7 @@ fun AttendeesScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: AttendeesVi
     val state by vm.state.collectAsState()
     val organizer by vm.isOrganizer.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(tr(it)) } }
     var removing by remember { mutableStateOf<UserSummary?>(null) }
     NearbyScaffold("Attendees", onBack, snackbar = snackbar) { pad ->
         Box(Modifier.padding(pad)) {

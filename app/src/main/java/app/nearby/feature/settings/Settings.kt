@@ -1,5 +1,9 @@
 package app.nearby.feature.settings
 
+import com.baniantree.lang.Lang
+import com.baniantree.lang.LanguageDialog
+import com.baniantree.lang.Text
+import com.baniantree.lang.tr
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
@@ -87,9 +91,11 @@ fun SettingsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, onSignedOut: () 
     val theme by vm.theme.collectAsState()
     val busy by vm.busy.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(tr(it)) } }
     var confirm by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }
+    var pickLanguage by remember { mutableStateOf(false) }
+    if (pickLanguage) LanguageDialog { pickLanguage = false }
     NearbyScaffold("Settings", onBack, snackbar = snackbar) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState())) {
             if (vm.isDemo) DemoModeBanner(Modifier.padding(bottom = Spacing.sm))
@@ -106,6 +112,7 @@ fun SettingsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, onSignedOut: () 
             Group("Notifications")
             SettingsRow("Notification preferences", icon = Icons.Outlined.Notifications, onClick = { navigate(NotificationPrefsRoute) })
             Group("Appearance")
+            SettingsRow("Language", subtitle = Lang.currentName, icon = Icons.Outlined.Language, onClick = { pickLanguage = true })
             Box(Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
                 SegmentedChoice(listOf("dark" to "Dark", "light" to "Light", "system" to "System"), theme, vm::setTheme)
             }
@@ -114,7 +121,7 @@ fun SettingsScreen(onBack: () -> Unit, navigate: (Any) -> Unit, onSignedOut: () 
                 vm.export({ f ->
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Save your data"))
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Save your data")))
                 }, File(context.cacheDir, "shares"))
             })
             SettingsRow("Terms of service", icon = Icons.Outlined.Description, onClick = { Links.openExternal(context, "${Links.WEB}/terms") })

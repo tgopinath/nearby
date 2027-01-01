@@ -1,5 +1,8 @@
 package app.nearby.feature.home
 
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,7 +46,7 @@ fun HandleEffects(effects: SharedFlow<UiEffect>, snackbar: SnackbarHostState, na
     LaunchedEffect(effects) {
         effects.collect { e ->
             when (e) {
-                is UiEffect.Snack -> if (snackbar.showSnackbar(e.message, e.action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) e.onAction?.invoke()
+                is UiEffect.Snack -> if (snackbar.showSnackbar(tr(e.message), tr(e.action), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) e.onAction?.invoke()
                 is UiEffect.OpenUrl -> Links.openExternal(context, e.url)
                 is UiEffect.Navigate -> navigate(e.route)
             }

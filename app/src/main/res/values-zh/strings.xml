@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tagline">你的城市。你的伙伴。你的时刻。</string>
+    <string name="channel_messages">消息</string>
+    <string name="channel_activity">动态与提醒</string>
+</resources>

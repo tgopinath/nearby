@@ -1,5 +1,9 @@
 package app.nearby.feature.community
 
+import com.baniantree.lang.asTyped
+import com.baniantree.lang.Text
+import com.baniantree.lang.Icon
+import com.baniantree.lang.tr
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -224,7 +228,7 @@ fun CommunityDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: Commu
                         }
                         Column(Modifier.offset(y = (-24).dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(cm.name, style = NearbyTheme.type.headline, modifier = Modifier.weight(1f, false))
+                                Text(asTyped(cm.name), style = NearbyTheme.type.headline, modifier = Modifier.weight(1f, false))
                                 if (cm.isSample) { Spacer(Modifier.width(8.dp)); SampleBadge() }
                             }
                             Spacer(Modifier.height(4.dp))
@@ -278,7 +282,7 @@ fun CommunityDetailScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: Commu
                         }
                         else -> item {
                             Column(Modifier.padding(Spacing.gutter)) {
-                                Text(cm.description ?: "", style = NearbyTheme.type.body, color = c.textSecondary)
+                                Text(asTyped(cm.description ?: ""), style = NearbyTheme.type.body, color = c.textSecondary)
                                 if (!cm.rules.isNullOrBlank()) { Spacer(Modifier.height(Spacing.md)); Text("Community rules", style = NearbyTheme.type.titleSmall); Text(cm.rules!!, style = NearbyTheme.type.body, color = c.textSecondary) }
                                 Spacer(Modifier.height(Spacing.md))
                                 Text("Admins & moderators", style = NearbyTheme.type.titleSmall)
@@ -314,7 +318,7 @@ private fun PostCard(p: CommunityPost, cm: CommunityDetail, vm: CommunityViewMod
             Avatar(p.author.avatarUrl, p.author.fullName, 36.dp, Modifier.clickable { navigate(UserProfileRoute(p.author.id)) })
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.author.fullName, style = NearbyTheme.type.label)
+                Text(asTyped(p.author.fullName), style = NearbyTheme.type.label)
                 Text(Format.relative(p.createdAt), style = NearbyTheme.type.labelSmall, color = c.textTertiary)
             }
             if (p.isPinned) NearbyBadge("Pinned", BadgeTone.Accent, icon = Icons.Outlined.PushPin)
@@ -331,7 +335,7 @@ private fun PostCard(p: CommunityPost, cm: CommunityDetail, vm: CommunityViewMod
             PostType.ACTIVITY -> InlineBanner("Activity announcement", Icons.Outlined.DirectionsRun, Modifier.padding(top = 8.dp), BadgeTone.Success, "Open") { p.relatedActivityId?.let { navigate(ActivityDetailRoute(it)) } }
             else -> Unit
         }
-        if (!p.content.isNullOrBlank()) { Spacer(Modifier.height(8.dp)); Text(p.content!!, style = NearbyTheme.type.body) }
+        if (!p.content.isNullOrBlank()) { Spacer(Modifier.height(8.dp)); Text(asTyped(p.content!!), style = NearbyTheme.type.body) }
         p.mediaUrls.firstOrNull()?.let { url -> Spacer(Modifier.height(8.dp)); CoverImage(url, cm.category, "Post photo", Modifier.fillMaxWidth().height(200.dp).clip(Radius.cardSmall)) }
         p.poll?.let { options ->
             Spacer(Modifier.height(8.dp))
@@ -341,7 +345,7 @@ private fun PostCard(p: CommunityPost, cm: CommunityDetail, vm: CommunityViewMod
                     .border(1.dp, if (p.myVote == o.id) c.accent else c.border, Radius.button).clickable(enabled = cm.isMember) { vm.vote(o) }) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(pct).background(c.accent.copy(alpha = 0.22f)))
                     Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(o.label, style = NearbyTheme.type.label, modifier = Modifier.weight(1f))
+                        Text(asTyped(o.label), style = NearbyTheme.type.label, modifier = Modifier.weight(1f))
                         Text("${(pct * 100).toInt()}%", style = NearbyTheme.type.labelSmall, color = c.textSecondary)
                     }
                 }
@@ -381,7 +385,7 @@ fun MembersScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: MembersViewMo
     val role by vm.myRole.collectAsState()
     val c = NearbyTheme.colors
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) { vm.message.collect { snackbar.showSnackbar(tr(it)) } }
     var acting by remember { mutableStateOf<CommunityMember?>(null) }
     NearbyScaffold("Members", onBack, snackbar = snackbar) { pad ->
         LoadableContent(members, { vm.load() }) { list ->
@@ -406,7 +410,7 @@ fun MembersScreen(onBack: () -> Unit, navigate: (Any) -> Unit, vm: MembersViewMo
     }
     acting?.let { m ->
         NearbyBottomSheet({ acting = null }) {
-            Text(m.user?.fullName ?: "Member", style = NearbyTheme.type.title, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
+            Text(asTyped(m.user?.fullName ?: tr("Member")), style = NearbyTheme.type.title, modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
             listOf(MemberRole.ADMIN, MemberRole.MODERATOR, MemberRole.MEMBER).filter { it != m.role && CommunityRules.canChangeRole(role, m.role, it) }.forEach { r ->
                 SheetAction(Icons.Outlined.Shield, "Make ${r.name.lowercase()}", { vm.setRole(m, r); acting = null })
             }
